@@ -22,8 +22,8 @@ jobs:
         working-directory: backend
     services:
       db:
-        # Misma imagen y versión mayor que docker-compose.yml.
-        image: pgvector/pgvector:pg16
+        # Misma versión mayor que la base de producción (Neon, PostgreSQL 18).
+        image: pgvector/pgvector:pg18
         env:
           POSTGRES_USER: avizum
           POSTGRES_PASSWORD: change-me
