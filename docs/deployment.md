@@ -45,7 +45,8 @@ usuarios no ven esa URL y la sesión viaja en un token Bearer, no en cookies. En
    - **Directa** (host sin `-pooler`): úsala para **Alembic/migraciones** y para respaldos (`pg_dump`). El pooler en modo transacción no es adecuado para DDL ni para `pg_dump`, y las sentencias preparadas de psycopg dan problemas con él.
    - **Pooled** (host con `-pooler`): sirve si la base se queda sin conexiones. Con ~10 usuarios no hace falta; usa la directa también para la API y evita problemas con sentencias preparadas de psycopg.
    - Conclusión para este proyecto: **usa la cadena directa en todo** (API, migraciones y respaldos). Si algún día cambias la API al pooler, habría que añadir `prepare_threshold=None` a la conexión de psycopg y probar el chat.
-3. Convierte la cadena al formato de SQLAlchemy + psycopg v3 y exige TLS:
+3. La app acepta la cadena tal como la da Neon (`postgresql://...`) y usa el driver psycopg v3; exige TLS. La forma
+   explícita equivalente es:
 
    ```
    postgresql+psycopg://USUARIO:CONTRASENA@ep-xxxx.region.aws.neon.tech/neondb?sslmode=require
@@ -66,8 +67,10 @@ guardadas en GitHub. Mientras no exista la variable `GCP_PROJECT_ID`, el workflo
 
 **Preparación (una sola vez)**
 
-1. En console.cloud.google.com crea un proyecto, asóciale una cuenta de facturación y crea un **presupuesto con
-   alertas** (*Billing > Budgets & alerts*). Un presupuesto **avisa, no corta el gasto**.
+1. En console.cloud.google.com crea un proyecto y asóciale una cuenta de facturación. En *Billing > Budgets &
+   alerts* crea dos presupuestos: uno **Spend cap enforcement** limitado a **Cloud Run** (pausa el servicio al
+   superarse; el corte no es instantáneo y solo cubre ese servicio) y otro **Alerts only** para todo el proyecto
+   (solo avisa).
 2. Abre **Cloud Shell** (icono `>_` arriba a la derecha) y corre:
 
    ```bash
