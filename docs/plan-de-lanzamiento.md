@@ -22,12 +22,12 @@ documento es el orden de trabajo.
                                                                   │
                       ┌───────────────────────────────────────────┤
                       ▼                                           ▼
-        Render (backend, Docker)                    Cloudflare Pages (frontend)
-        1. espera CI verde (checksPass)             1. npm run build
-        2. construye la imagen                      2. publica en la red global
-        3. migra la base (preDeployCommand)
-        4. arranca y comprueba /health
-        5. si algo falla, la versión anterior sigue viva
+      Cloud Run (backend, Docker)                   Cloudflare Pages (frontend)
+      1. solo si el CI quedó verde                  1. npm run build
+      2. construye y sube la imagen                 2. publica en la red global
+      3. migra la base (Cloud Run job)
+      4. despliega y comprueba /health/ready
+      5. si la migración o el arranque fallan, la versión anterior sigue viva
 
    Cada día, solo: backup cifrado de la BD (GitHub Actions) y vigilancia de fuentes oficiales
 ```
@@ -40,7 +40,7 @@ las pruebas. Eso se configura en el paso 2.
 | Pieza | Servicio | Costo aproximado (verifícalo antes de pagar) |
 |---|---|---|
 | Código y CI | GitHub (repo público) | gratis |
-| Backend (FastAPI en Docker) | Render, plan **Starter** (el plan gratis no permite migraciones automáticas y se duerme) | ~US$7 al mes |
+| Backend (FastAPI en Docker) | Google Cloud Run (`us-west1`), se apaga sin tráfico | ~US$0 dentro de la capa gratuita para ~15 usuarios (estimado; vigílalo) |
 | Base de datos (PostgreSQL + pgvector) | Neon | plan gratis alcanza para <10 usuarios |
 | Frontend (React) | Cloudflare Pages | gratis |
 | Dominio y DNS | Cloudflare Registrar (o el registrador que prefieras) | ~US$10 a 15 al año para `.com` |
@@ -55,9 +55,10 @@ las pruebas. Eso se configura en el paso 2.
 - [x] **1.1 Nombre del dominio.** Elige uno corto y fácil de decir. Ejemplos: `avizum.com`, `getavizum.com`,
   `avizum.app`. Revisa disponibilidad en el registrador. (Un `.mx` suele costar más y no todos los registradores lo
   venden; si te importa, verifica precio y requisitos.)
-- [x] **1.2 Subdominios.** Convención de este plan (cámbialos por los tuyos):
+- [x] **1.2 Direcciones.**
   - Web: `https://avizum.com.co`
-  - API: `https://api.avizum.com.co`
+  - API: la URL que asigne Cloud Run (`https://avizum-api-...run.app`). Sin dominio propio a propósito: el mapeo de
+    dominios de Cloud Run está en Preview y Google no lo recomienda para producción.
   - Correo saliente: `no-reply@avizum.com.co`
 - [ ] **1.3 Tope de gasto de OpenAI.** Entra a platform.openai.com, *Settings → Limits*, y pon un límite mensual y una
   alerta (por ejemplo US$10 de tope y alerta a US$5). Es el seguro contra abuso.
@@ -74,7 +75,7 @@ Todo esto es en el navegador, en tu repositorio (`github.com/AlexisVences/avizum
 - [x] **2.2 Esperar el CI en verde.** En el PR de `finaltouches` hacia `main`, los jobs `backend`, `frontend`, `audit`
   y `semgrep` deben quedar en verde. Si `backend` falla, **no mergees**: dime el error.
 - [x] **2.3 Mergear el PR a `main`.** Botón *Merge pull request*. Esto lleva a `main`: el workflow de backups ya sin
-  falsos fallos, `render.yaml`, la limpieza de código muerto y este plan.
+  falsos fallos, la limpieza de código muerto y este plan.
 - [x] **2.4 Proteger `main`.** *Settings → Branches → Add branch ruleset* (o *Add classic branch protection rule*):
   - Branch name pattern: `main`
   - Activar *Require a pull request before merging*
@@ -98,12 +99,12 @@ Crea todas con **tu GitHub** (botón "Continue with GitHub") para no manejar con
   nameservers en tu registrador; la propagación puede tardar de minutos a horas.)
 - [x] **3.3 Neon** (neon.tech). Cuenta nueva con tu GitHub. Esta es la cuenta de **producción**; no tiene relación con
   el prototipo viejo.
-- [ ] **3.4 Render** (render.com). Cuenta con tu GitHub; en *Account Settings → Billing* agrega tarjeta (el plan
-  Starter es de pago).
+- [ ] **3.4 Google Cloud** (console.cloud.google.com). Entra con tu cuenta de Google, con verificación en dos pasos.
+  El proyecto y la facturación se configuran en la Fase 5.
 - [ ] **3.5 Resend** (resend.com). Cuenta con tu GitHub.
 - [ ] **3.6 Sentry** (sentry.io), *opcional*. Cuenta con tu GitHub, crea un proyecto **FastAPI/Python** y copia el DSN
   (es una URL; guárdala).
-- [ ] **3.7 Autenticación en dos pasos** en GitHub, Cloudflare, Neon, Render y OpenAI. Son las llaves de todo el
+- [ ] **3.7 Autenticación en dos pasos** en GitHub, Cloudflare, Neon, Google y OpenAI. Son las llaves de todo el
   proyecto.
 
 ---
@@ -111,54 +112,56 @@ Crea todas con **tu GitHub** (botón "Continue with GitHub") para no manejar con
 ## Fase 4. Base de datos en Neon
 
 - [x] **4.1 Crear el proyecto.** *New project*: nombre `avizum`, versión de Postgres la más reciente que ofrezca
-  (anótala: es `PG_MAJOR`, la usa el backup), región **AWS US West 2 (Oregon)** para que coincida con Render
-  (`render.yaml` usa `oregon`; si eliges otra región en Neon, avísame y cambiamos la de Render).
+  (anótala: es `PG_MAJOR`, la usa el backup), región **AWS US West 2 (Oregon)** para que coincida con Cloud Run
+  (Cloud Run usará `us-west1`, también Oregon).
 - [x] **4.2 Cadena de conexión directa.** En el panel del proyecto, *Connect* → desactiva el interruptor
   **Connection pooling** (que el host **no** tenga `-pooler`). Copia la cadena. Se ve así:
   `postgresql://USUARIO:CONTRASENA@ep-xxxx.us-west-2.aws.neon.tech/neondb?sslmode=require`
 - [x] **4.3 Convertirla al formato de la app.** Añade `+psycopg` justo después de `postgresql`:
   `postgresql+psycopg://USUARIO:CONTRASENA@ep-xxxx....neon.tech/neondb?sslmode=require`
   Guárdala en tu gestor de contraseñas como **"Avizum DATABASE_URL (producción)"**.
-- [ ] **4.4 Nota de seguridad.** Esa cadena es una llave de la base. Solo va en (a) el panel de Render y (b) tu
+- [ ] **4.4 Nota de seguridad.** Esa cadena es una llave de la base. Solo va en (a) Google Secret Manager y (b) tu
   terminal cuando cargues los datos. Nunca en un archivo del repo. El repo es público y ya tuvimos una fuga así.
 - [ ] **4.5 Las extensiones** (`vector`, `pg_trgm`, `unaccent`) las crean las migraciones solas; no hagas nada.
 
 ---
 
-## Fase 5. Backend en Render (aquí queda activado el CD del backend)
+## Fase 5. Backend en Google Cloud Run (aquí queda activado el CD del backend)
 
-- [ ] **5.1 Crear el servicio desde el Blueprint.** En Render: *New + → Blueprint* → conecta tu repo `avizum`, rama
-  `main`. Render lee `render.yaml` y te muestra el servicio `avizum-api` (plan Starter, Oregon).
-- [ ] **5.2 Rellenar los secretos** que te pide (los que en `render.yaml` dicen `sync: false`). Solo se piden esta vez:
+El código ya está en el repo: `.github/workflows/deploy-backend.yml` (despliegue) y `infra/gcp-setup.sh`
+(preparación). Detalle técnico en `deployment.md` §3.
 
-  | Variable | Qué poner |
-  |---|---|
-  | `DATABASE_URL` | la cadena del paso 4.3 |
-  | `CORS_ORIGINS` | `https://avizum.com.co` (sin barra final) |
-  | `FRONTEND_URL` | `https://avizum.com.co` (sin barra final) |
-  | `OPENAI_API_KEY` | tu clave de OpenAI (platform.openai.com → API keys → *Create new*) |
-  | `RESEND_API_KEY` | déjala **vacía** por ahora (se llena en la Fase 8) |
-  | `MAIL_FROM` | `Avizum <no-reply@avizum.com.co>` |
-  | `GOOGLE_CLIENT_ID` | vacía por ahora (Fase 9) |
-  | `SENTRY_DSN` | el DSN del paso 3.6, o vacío |
+- [ ] **5.0 Llevar el workflow a `main`.** `git push`, Pull Request, CI en verde, merge. El workflow "Deploy backend"
+  aparecerá como **omitido** (skipped): es lo esperado hasta el paso 5.5.
+- [ ] **5.1 Crear el proyecto.** En console.cloud.google.com: selector de proyectos → *New project* → nombre `avizum`.
+  Anota el **Project ID** (puede ser algo como `avizum-123456`; no siempre es igual al nombre).
+- [ ] **5.2 Facturación y alerta.** *Billing* → asocia una cuenta de facturación (pide tarjeta). Luego *Budgets &
+  alerts → Create budget*: monto US$5, alertas al 50 %, 90 % y 100 %. **La alerta avisa, no corta el gasto**; lo que
+  acota el consumo es el máximo de 1 instancia (ya configurado). Revisa en pantalla las condiciones vigentes de la
+  capa gratuita.
+- [ ] **5.3 Clave de OpenAI de producción.** platform.openai.com → *API keys → Create new secret key*, nombre
+  `avizum-produccion`. Guárdala en tu gestor de contraseñas.
+- [ ] **5.4 Preparar Google Cloud.** En la consola, abre **Cloud Shell** (icono `>_`) y corre:
 
-  `JWT_SECRET_KEY` lo genera Render solo. No tienes que escribir nada.
-- [ ] **5.3 Lanzar el primer despliegue.** Render construye la imagen Docker (unos minutos), corre
-  `scripts/predeploy.sh` (aplica las 16 migraciones a Neon) y arranca. Mira la pestaña **Logs**.
-  - **Éxito:** dice *Your service is live* y el log no contiene `Unsafe production configuration`.
-  - **Si falla con `Unsafe production configuration`:** el log dice qué variable está mal (JWT corto, `localhost` en
-    CORS, o `MAIL_FROM` con `example.com`). Corrígela en *Environment* y redespliega.
-  - **Si falla con `permission denied to create extension`:** usaste un rol sin permiso; usa la cadena del rol
-    propietario de Neon (la que trae por defecto).
-- [ ] **5.4 Probar con la URL provisional de Render** (algo como `https://avizum-api.onrender.com`):
-  `curl https://avizum-api.onrender.com/api/v1/health` → `{"status":"ok"}`
-  `curl https://avizum-api.onrender.com/api/v1/health/ready` → `{"status":"ready"}` (esta prueba la base).
-- [ ] **5.5 Dominio de la API.** En el servicio: *Settings → Custom Domains → Add* `api.avizum.com.co`. Render te da
-  un valor CNAME; en Cloudflare, *DNS → Add record* tipo `CNAME`, nombre `api`, ese valor, **proxy desactivado (nube
-  gris)**. Espera a que Render marque el dominio como verificado y emita el certificado.
-  - **Verificación:** `curl https://api.avizum.com.co/api/v1/health` responde `ok`.
-- [ ] **5.6 Confirmar el CD.** En *Settings → Build & Deploy*, comprueba que **Auto-Deploy** diga *After CI checks
-  pass*. A partir de aquí, cada merge a `main` con CI verde redespliega solo.
+  ```bash
+  git clone https://github.com/AlexisVences/avizum.git && cd avizum
+  bash infra/gcp-setup.sh TU_PROJECT_ID
+  ```
+
+  Te pedirá la cadena de Neon (paso 4.3) y la clave de OpenAI; **no se ven al pegarlas**, es normal. El secreto JWT se
+  genera solo. Al final imprime 4 variables. Si falla, copia el error (sin claves). Se puede volver a correr.
+- [ ] **5.5 Variables en GitHub.** Repo → *Settings → Secrets and variables → Actions* → pestaña **Variables** → *New
+  repository variable*, una por cada una de las 4: `GCP_PROJECT_ID`, `GCP_WIF_PROVIDER`, `GCP_DEPLOY_SA`,
+  `GCP_RUNTIME_SA`. No son secretas.
+- [ ] **5.6 Primer despliegue.** Espera ~5 minutos tras el paso 5.4 (los permisos tardan en propagarse). *Actions →
+  Deploy backend → Run workflow* (rama `main`). Debe quedar en verde; el resumen muestra la **URL del servicio**.
+  - Si falla el paso de autenticación: revisa las 4 variables, o espera unos minutos y reintenta.
+  - Si falla "Desplegar la API": en Cloud Run → `avizum-api` → *Logs*. `Unsafe production configuration` dice qué
+    variable está mal.
+- [ ] **5.7 Comprobar.** `https://TU-URL/api/v1/health` → `{"status":"ok"}` y `/api/v1/health/ready` →
+  `{"status":"ready"}`. Pásame la URL: la verifico y la pongo en el frontend.
+- [ ] **5.8 Confirmar el CD.** Desde ahora cada merge a `main` con CI verde despliega solo. Se comprueba con el
+  siguiente PR (el de la URL en `_headers`).
 
 ---
 
@@ -186,7 +189,7 @@ y los agentes autorizados. Es una sola vez (después las reformas se reindexan a
 - [ ] **6.4 Cargar todo, en este orden:**
 
   ```bash
-  uv run alembic upgrade head                 # no hace nada si Render ya migró
+  uv run alembic upgrade head                 # no hace nada si el despliegue ya migró
   uv run python -m scripts.fetch_sources      # descarga y registra las fuentes oficiales
   uv run python -m scripts.ingest_sources     # parte, vectoriza y guarda; también carga las sanciones verificadas
   uv run python -m scripts.import_agents      # 1,287 agentes autorizados (717 vía pública + 570 sistemas tecnológicos)
@@ -200,8 +203,8 @@ y los agentes autorizados. Es una sola vez (después las reformas se reindexan a
 
 ## Fase 7. Frontend en Cloudflare Pages (aquí queda activado el CD del frontend)
 
-- [x] **7.1 Ajustar `frontend/public/_headers`** (hecho): reemplazar
-  `https://api.example.org` por `https://api.avizum.com.co` en la línea de `connect-src`. Va por PR a `main`.
+- [ ] **7.1 Ajustar `frontend/public/_headers`** (lo hago yo cuando exista la URL del paso 5.7): poner la URL de Cloud
+  Run en la línea de `connect-src`. Va por PR a `main`.
 - [ ] **7.2 Crear el proyecto.** Cloudflare → *Workers & Pages → Create → Pages → Connect to Git* → tu repo `avizum`.
   (Si la interfaz solo te ofrece Workers, busca la opción **Pages / Connect to Git**; si ya no existe, dímelo y lo
   adaptamos.)
@@ -212,14 +215,14 @@ y los agentes autorizados. Es una sola vez (después las reformas se reindexan a
   - Build output directory: `build`
 - [ ] **7.4 Variables de entorno de build** (son públicas; se incrustan en el JavaScript, no pongas secretos):
   - `NODE_VERSION` = `24`
-  - `REACT_APP_API_URL` = `https://api.avizum.com.co/api/v1`
+  - `REACT_APP_API_URL` = la URL de Cloud Run seguida de `/api/v1`
   - `REACT_APP_GOOGLE_CLIENT_ID` = vacío por ahora (Fase 9)
 - [ ] **7.5 Primer build.** Cloudflare compila y te da una URL tipo `avizum.pages.dev`. Ábrela: debe cargar la página
   de inicio. (El login aún no funciona hasta el paso 7.7; es normal.)
 - [ ] **7.6 Dominio.** En el proyecto de Pages: *Custom domains → Set up a domain* → `avizum.com.co`. Cloudflare crea el
   DNS solo porque el dominio ya está ahí.
 - [ ] **7.7 Comprobar que frontend y backend se hablan:** abre `https://avizum.com.co`, intenta registrarte. Si la consola
-  del navegador (F12) muestra un error de CORS, `CORS_ORIGINS` en Render no coincide **exactamente** con
+  del navegador (F12) muestra un error de CORS, `FRONTEND_ORIGIN` (el CORS del backend) no coincide **exactamente** con
   `https://avizum.com.co` (sin barra final, con `https`).
 - [ ] **7.8 Confirmar el CD.** Cada merge a `main` redespliega el frontend; cada Pull Request genera una vista previa en
   una URL temporal (útil para enseñar cambios).
@@ -238,10 +241,18 @@ El correo es lo que permite verificar cuentas y recuperar contraseñas. Sin esto
 - [ ] **8.4 Verificar.** Botón *Verify* en Resend (de minutos a unas horas). Espera el estado **Verified**.
 - [ ] **8.5 Crear la clave.** *API Keys → Create API Key*, permiso **solo envío**, restringida a ese dominio. Guárdala
   en tu gestor.
-- [ ] **8.6 Ponerla en Render:** servicio → *Environment* → `RESEND_API_KEY` = la clave. Guarda y deja que redespliegue.
+- [ ] **8.6 Guardarla en Google.** En Cloud Shell (cambia `TU_PROJECT_ID`):
+
+  ```bash
+  read -rsp 'Resend: ' K; echo; printf '%s' "$K" | gcloud secrets create avizum-resend-key --data-file=-; unset K
+  gcloud secrets add-iam-policy-binding avizum-resend-key \
+    --member serviceAccount:avizum-run@TU_PROJECT_ID.iam.gserviceaccount.com --role roles/secretmanager.secretAccessor
+  ```
+
+  En GitHub crea la variable `MAIL_ENABLED` = `true` y corre *Deploy backend → Run workflow*.
 - [ ] **8.7 Prueba real:** regístrate en `https://avizum.com.co` con un correo tuyo. Debe llegar el correo de
   verificación (revisa spam). Si llega y el enlace verifica la cuenta, pasa al siguiente paso.
-- [ ] **8.8 Activar el candado:** en Render, `REQUIRE_VERIFIED_EMAIL` = `true`. Desde ahora nadie usa el chat sin
+- [ ] **8.8 Activar el candado:** variable de GitHub `REQUIRE_VERIFIED_EMAIL` = `true` y vuelve a desplegar. Desde ahora nadie usa el chat sin
   verificar su correo (esto frena cuentas falsas que gastarían tu cuota de OpenAI).
 
 ---
@@ -252,8 +263,8 @@ El correo es lo que permite verificar cuentas y recuperar contraseñas. Sin esto
   client ID → Web application*.
 - [ ] **9.2 Orígenes autorizados de JavaScript:** `https://avizum.com.co` (y `http://localhost:3000` si quieres seguir
   probando en local).
-- [ ] **9.3** Copia el **Client ID** (es público). Ponlo en Render (`GOOGLE_CLIENT_ID`) **y** en Cloudflare Pages
-  (`REACT_APP_GOOGLE_CLIENT_ID`), y redespliega ambos (en Pages: *Deployments → Retry deployment*).
+- [ ] **9.3** Copia el **Client ID** (es público). Ponlo como variable de GitHub `GOOGLE_CLIENT_ID` (y corre *Deploy
+  backend*) **y** en Cloudflare Pages (`REACT_APP_GOOGLE_CLIENT_ID`, luego *Deployments → Retry deployment*).
 - [ ] **9.4 Pantalla de consentimiento.** Mientras la dejes en modo **Testing**, solo pueden entrar los correos que
   agregues como *Test users* (hasta 100). Para <10 usuarios de confianza basta. Para abrirlo a cualquiera hay que
   publicarla, y Google exigirá una política de privacidad pública (ya la tendrás después de la revisión del abogado).
@@ -263,8 +274,14 @@ El correo es lo que permite verificar cuentas y recuperar contraseñas. Sin esto
 ## Fase 10. Primer administrador
 
 - [ ] **10.1** Regístrate en la web con tu correo y verifícalo.
-- [ ] **10.2** En Render, servicio → pestaña **Shell**:
-  `python -m scripts.promote_admin tu-correo@ejemplo.com`
+- [ ] **10.2** Desde tu computadora, en una terminal nueva (Cloud Run no tiene consola dentro del contenedor):
+
+  ```bash
+  cd backend
+  read -rsp "DATABASE_URL: " DATABASE_URL; echo; export DATABASE_URL
+  uv run python -m scripts.promote_admin tu-correo@ejemplo.com
+  unset DATABASE_URL
+  ```
 - [ ] **10.3** Cierra sesión y vuelve a entrar. Debe aparecer el panel de administración.
 
 ---
@@ -292,10 +309,12 @@ El correo es lo que permite verificar cuentas y recuperar contraseñas. Sin esto
 
 - [ ] **12.1 Prueba de humo completa:** la lista de `deployment.md` §9 (registro, correo, login, Google, chat con citas,
   panel admin, restablecer contraseña).
-- [ ] **12.2 Cuántos proxies hay delante** (`TRUSTED_PROXY_COUNT`). Con Render directo debe ser `1` (ya está así). Si
-  más adelante activas el proxy naranja de Cloudflare sobre `api.avizum.com.co`, sube a `2`. Prueba: con tu red de
-  casa haz intentos de login fallidos repetidos hasta recibir `429`; desde datos del celular el login debe seguir
-  respondiendo `401`. Si ambas redes reciben `429`, el valor es muy bajo.
+- [ ] **12.2 Cuántos proxies hay delante** (`TRUSTED_PROXY_COUNT`, por defecto `1`). **Hay que comprobarlo en Cloud
+  Run:** desde la red de casa haz intentos de login fallidos repetidos hasta recibir `429`; desde datos del celular el
+  login debe seguir respondiendo `401`. Si ambas redes reciben `429`, el valor es muy bajo; si ninguna lo recibe, es
+  muy alto.
+- [ ] **12.2b Arranque en frío:** tras 30 minutos sin uso, mide cuánto tarda la primera respuesta. Si molesta, hacemos
+  que la página de inicio "despierte" la API al cargar.
 - [ ] **12.3 Sentry:** provoca un error a propósito y confirma que aparece sin correos ni texto de chat.
 - [ ] **12.4 Carga ligera:** abre 3 a 5 pestañas y haz preguntas al chat a la vez. El worker único debe aguantar.
 - [ ] **12.5 Costo real por pregunta:** haz 10 preguntas y revisa en el panel admin y en OpenAI cuánto costaron;
@@ -313,7 +332,7 @@ despliegue funciona como staging: existe, pero **solo lo conoce gente de confian
 - [ ] **13.2** Pídeles que hagan **preguntas reales** de tránsito y que usen 👍/👎. Dales una semana.
 - [ ] **13.3** Revisa el panel admin y Sentry a diario esa semana. Corrige lo que salga por PR normal (CI → merge →
   se despliega solo).
-- [ ] **13.4** Si luego quieres un staging real (otra instancia + rama de Neon), cuesta otros ~US$7 al mes; se decide
+- [ ] **13.4** Si luego quieres un staging real (otro servicio de Cloud Run + rama de Neon), se decide
   después de este paso.
 
 ---
@@ -322,7 +341,7 @@ despliegue funciona como staging: existe, pero **solo lo conoce gente de confian
 
 - [ ] **14.1 Revisión del abogado** de `Terminos.js` y `AvisoLegal.js` (hoy son borradores). Rellenar los marcadores:
   nombre del responsable, domicilio, plazos de conservación, correo para derechos ARCO, y nombrar a los
-  proveedores (Neon, Render, Cloudflare, Resend, OpenAI, Sentry, Google). Al cambiar el texto publicado, sube
+  proveedores (Neon, Google Cloud, Cloudflare, Resend, OpenAI, Sentry, Google). Al cambiar el texto publicado, sube
   `TERMS_VERSION` en `backend/app/core/config.py` y `TERMINOS_VERSION` en `Terminos.js`.
 - [ ] **14.2 Preguntas para el abogado** (de la revisión de sanciones): (a) Art. 8 VI/VII del Reglamento en la Gaceta
   tiene la fracción VII en blanco y la cláusula de 5/7/10 queda bajo ella; (b) Art. 62 exceptúa el pronto pago del 50%
@@ -347,7 +366,7 @@ cifrados, observabilidad, tope de costos). Esta fase es presentación:
 - [ ] **15.3** Fija (*pin*) el repo en tu perfil de GitHub y pon la URL en tu LinkedIn y CV.
 - [ ] **15.4** Revisa el repo como si fueras un reclutador: abre el README en una ventana de incógnito, el historial de
   PRs, y que no haya nada que no quieras mostrar.
-- [ ] **15.5** Ten un plan para cuando alguien te pregunte "¿cómo despliegas?": este mismo documento y `render.yaml`
+- [ ] **15.5** Ten un plan para cuando alguien te pregunte "¿cómo despliegas?": este mismo documento y `deploy-backend.yml`
   son la respuesta.
 
 ---
@@ -356,17 +375,17 @@ cifrados, observabilidad, tope de costos). Esta fase es presentación:
 
 | Cuándo | Qué | Cómo |
 |---|---|---|
-| **Cada merge a `main`** | Se despliega solo | nada que hacer; vigila que Render y Pages queden en verde |
+| **Cada merge a `main`** | Se despliega solo | nada que hacer; vigila que *Deploy backend* y Pages queden en verde |
 | **Diario** | Backup cifrado y vigilancia de fuentes | GitHub Actions; abre un Issue si cambia una fuente oficial |
 | **Cuando abra un Issue `[Fuente]`** | Reforma legal | `fetch_sources --only <slug> --refresh`, `ingest_sources --only <slug>`, revisar sanciones `stale`, `sources accept` (ver el texto del Issue) |
-| **Antes del 31 de enero de 2027** | **UMA vence** | cada febrero, INEGI publica el valor nuevo; actualiza en Render `UMA_VALUE`, `UMA_VALID_FROM`, `UMA_VALID_UNTIL` |
+| **Antes del 31 de enero de 2027** | **UMA vence** | cada febrero, INEGI publica el valor nuevo; actualiza `UMA_VALUE`, `UMA_VALID_FROM`, `UMA_VALID_UNTIL` en `backend/app/core/config.py` (por PR) |
 | **Cada mes** | PR agrupado de Dependabot | revisa que CI quede verde y mergea |
 | **Cada ~2 meses** | Restauración de prueba del backup | para confirmar que sigue funcionando |
 | **Si GitHub desactiva los workflows programados** (tras ~60 días sin actividad en el repo) | Reactivar | *Actions → habilitar el workflow* |
 
 ## Plan de reversa (si algo sale mal)
 
-- **Backend:** Render → *Deploys → Rollback* al despliegue anterior. Las migraciones **no** se deshacen solas
+- **Backend:** Cloud Run → *Revisions → Manage traffic* → 100 % a la revisión anterior (y revierte el commit). Las migraciones **no** se deshacen solas
   (`deployment.md` §10).
 - **Frontend:** Cloudflare Pages → *Deployments → Rollback*.
 - **Datos:** punto en el tiempo de Neon, o el backup cifrado.
@@ -375,7 +394,7 @@ cifrados, observabilidad, tope de costos). Esta fase es presentación:
 ## Resumen de dependencias entre fases
 
 ```
-1 decisiones ─► 2 GitHub ─► 3 cuentas+dominio ─► 4 Neon ─► 5 Render ─► 6 datos ─► 7 Pages ─► 8 Resend ─► 10 admin
+1 decisiones ─► 2 GitHub ─► 3 cuentas+dominio ─► 4 Neon ─► 5 Cloud Run ─► 6 datos ─► 7 Pages ─► 8 Resend ─► 10 admin
                                                                                       │          │
                                                                                       └► 9 Google └► 11 backups ─► 12 humo ─► 13 soft launch ─► 14 legal ─► 15 pulido
 ```

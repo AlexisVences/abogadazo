@@ -1,0 +1,128 @@
+name: Deploy backend
+
+# CD del backend a Google Cloud Run. Corre SOLO cuando el CI de un push a main termina en verde.
+# Mientras no exista la variable de repositorio GCP_PROJECT_ID, el trabajo se omite (no falla ni manda correos).
+# Preparacion de Google Cloud (una sola vez): infra/gcp-setup.sh. Guia: docs/deployment.md.
+#
+# SIN CLAVES: GitHub se autentica con Workload Identity Federation (token OIDC de corta vida). Los secretos de la app
+# viven en Google Secret Manager; aqui solo hay nombres y valores publicos.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-backend
+  cancel-in-progress: false
+
+env:
+  REGION: us-west1
+  SERVICE: avizum-api
+  MIGRATE_JOB: avizum-migrate
+
+jobs:
+  deploy:
+    # `event == push` impide que el CI de un pull request (tambien de un fork) dispare un despliegue.
+    if: >-
+      vars.GCP_PROJECT_ID != '' &&
+      ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+       (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      COMMIT: ${{ github.event.workflow_run.head_sha || github.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.COMMIT }} # exactamente el commit que paso el CI
+
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SA }}
+
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
+        with:
+          project_id: ${{ vars.GCP_PROJECT_ID }}
+
+      - name: Construir y subir la imagen
+        env:
+          PROJECT: ${{ vars.GCP_PROJECT_ID }}
+        run: |
+          set -euo pipefail
+          image="${REGION}-docker.pkg.dev/${PROJECT}/avizum/api:${COMMIT}"
+          gcloud auth configure-docker "${REGION}-docker.pkg.dev" --quiet
+          docker build -t "$image" backend
+          docker push "$image"
+          echo "IMAGE=$image" >> "$GITHUB_ENV"
+
+      - name: Migrar la base de datos
+        env:
+          RUNTIME_SA: ${{ vars.GCP_RUNTIME_SA }}
+        # Si la migracion falla, el trabajo se detiene aqui y la version anterior sigue sirviendo.
+        run: |
+          set -euo pipefail
+          gcloud run jobs deploy "$MIGRATE_JOB" --image "$IMAGE" --region "$REGION" \
+            --service-account "$RUNTIME_SA" --command sh --args scripts/predeploy.sh \
+            --set-secrets DATABASE_URL=avizum-database-url:latest --max-retries 0 --task-timeout 600
+          gcloud run jobs execute "$MIGRATE_JOB" --region "$REGION" --wait
+
+      - name: Desplegar la API
+        env:
+          RUNTIME_SA: ${{ vars.GCP_RUNTIME_SA }}
+          FRONTEND_ORIGIN: ${{ vars.FRONTEND_ORIGIN || 'https://avizum.com.co' }}
+          MAIL_FROM: ${{ vars.MAIL_FROM || 'Avizum <no-reply@avizum.com.co>' }}
+          GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
+          REQUIRE_VERIFIED_EMAIL: ${{ vars.REQUIRE_VERIFIED_EMAIL || 'false' }}
+          GLOBAL_DAILY_COST_USD_LIMIT: ${{ vars.GLOBAL_DAILY_COST_USD_LIMIT || '5' }}
+          TRUSTED_PROXY_COUNT: ${{ vars.TRUSTED_PROXY_COUNT || '1' }}
+          MAIL_ENABLED: ${{ vars.MAIL_ENABLED }}
+          SENTRY_ENABLED: ${{ vars.SENTRY_ENABLED }}
+        # --max-instances 1: el limitador de peticiones guarda sus contadores en memoria (tambien acota el gasto).
+        # --no-cpu-throttling: cobro "por instancia"; los correos se envian despues de responder y necesitan CPU.
+        # --min-instances 0: se apaga sin trafico (es lo que mantiene el costo en la capa gratuita).
+        run: |
+          set -euo pipefail
+          env_file="$RUNNER_TEMP/env.yaml"
+          python3 - "$env_file" <<'PY'
+          import json, os, sys
+          values = {
+              "ENVIRONMENT": "production",
+              "CORS_ORIGINS": os.environ["FRONTEND_ORIGIN"],
+              "FRONTEND_URL": os.environ["FRONTEND_ORIGIN"],
+              "MAIL_FROM": os.environ["MAIL_FROM"],
+              "GOOGLE_CLIENT_ID": os.environ["GOOGLE_CLIENT_ID"],
+              "REQUIRE_VERIFIED_EMAIL": os.environ["REQUIRE_VERIFIED_EMAIL"],
+              "GLOBAL_DAILY_COST_USD_LIMIT": os.environ["GLOBAL_DAILY_COST_USD_LIMIT"],
+              "DAILY_USER_COST_USD_LIMIT": "0.25",
+              "TRUSTED_PROXY_COUNT": os.environ["TRUSTED_PROXY_COUNT"],
+              "LOG_LEVEL": "INFO",
+              "GIT_SHA": os.environ["COMMIT"],
+          }
+          # JSON es YAML valido; asi no hay problemas de comillas con "Nombre <correo>".
+          with open(sys.argv[1], "w") as handle:
+              json.dump(values, handle)
+          PY
+          secrets="DATABASE_URL=avizum-database-url:latest,JWT_SECRET_KEY=avizum-jwt-secret:latest,OPENAI_API_KEY=avizum-openai-key:latest"
+          if [ "$MAIL_ENABLED" = "true" ]; then secrets="$secrets,RESEND_API_KEY=avizum-resend-key:latest"; fi
+          if [ "$SENTRY_ENABLED" = "true" ]; then secrets="$secrets,SENTRY_DSN=avizum-sentry-dsn:latest"; fi
+          gcloud run deploy "$SERVICE" --image "$IMAGE" --region "$REGION" --service-account "$RUNTIME_SA" \
+            --allow-unauthenticated --env-vars-file "$env_file" --set-secrets "$secrets" \
+            --min-instances 0 --max-instances 1 --concurrency 40 --cpu 1 --memory 512Mi \
+            --no-cpu-throttling --cpu-boost --timeout 300
+
+      - name: Comprobar que quedo sano
+        run: |
+          set -euo pipefail
+          url="$(gcloud run services describe "$SERVICE" --region "$REGION" --format 'value(status.url)')"
+          echo "URL del servicio: $url" | tee -a "$GITHUB_STEP_SUMMARY"
+          # /health/ready tambien prueba la conexion con la base de datos.
+          curl -fsS --retry 6 --retry-delay 5 --retry-all-errors --max-time 30 "$url/api/v1/health/ready"
