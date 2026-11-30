@@ -18,7 +18,7 @@ dependencies = [
   "langchain>=1.4.4",
   "google-auth>=2.62.0",
   "requests>=2.34.2",
-  "dnspython==2.9.0",
+  "dnspython==2.9.2",
   "resend>=2.50.0",
   "sentry-sdk[fastapi]>=2.73.0",
 ]
