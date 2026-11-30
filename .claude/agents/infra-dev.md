@@ -10,7 +10,7 @@ You handle infrastructure and deployment concerns for Avizum — containers, loc
 ## What the project needs to run
 
 - **Backend**: FastAPI on Python `>=3.11`, dependencies managed by **uv** (`uv sync --group dev`, `uv run uvicorn app.main:app`). Served on port 8000 under `/api/v1`.
-- **Database**: **PostgreSQL**, reached via psycopg v3 (`postgresql+psycopg://...`). **Alembic migrations in `backend/migrations/` are the source of truth for schema** — apply them with `uv run alembic upgrade head`. Do **not** seed a container from `database/schema.sql`: that file documents the *legacy* `usuario`/`consulta` tables from the retired Flask/Express backends and does not match the current model.
+- **Database**: **PostgreSQL**, reached via psycopg v3 (`postgresql+psycopg://...`). **Alembic migrations in `backend/migrations/` are the source of truth for schema** — apply them with `uv run alembic upgrade head`. Do **not** seed a container from `database/schema.sql`: it is a reference dump generated from the migrations; Alembic is the only way to create or change the schema.
 - **Frontend**: React via Create React App on port 3000 (`npm start`), talking to the backend through `REACT_APP_API_URL`.
 - **AI (optional)**: **Ollama** serving the configured chat/embedding models, only when `AI_ENABLED=true`. It is lazy-loaded and must never be a hard dependency of the backend starting up.
 
@@ -29,15 +29,11 @@ You handle infrastructure and deployment concerns for Avizum — containers, loc
 
 ## Secrets and configuration
 
-- **Never commit real credentials.** `backend/.env.example`, `ai/.env.example`, and `backend/node-api/.env.example` contain safe placeholders only, and it stays that way. Real values live in untracked `.env` files.
+- **Never commit real credentials.** `backend/.env.example` and `frontend/.env.example` contain safe placeholders only, and it stays that way. Real values live in untracked `.env` files.
 - When you add a configuration variable, add it to the relevant `.env.example` with a placeholder and a one-line comment explaining it, matching the existing style.
 - `JWT_SECRET_KEY` must be generated per environment (`openssl rand -hex 32`), never defaulted to a shared literal in a compose file or image.
 - `AI_ALLOW_LEGACY_FAISS_DESERIALIZATION` stays `false` by default — the checked-in FAISS index carries pickle metadata and is rejected deliberately. Do not flip it to make something start up.
 - Before staging anything, check `git status` and confirm no `.env`, dump, or credential file is being included.
-
-## Legacy directories
-
-`backend/node-api/` (Express) and `ai/` (Flask/RAG) are **reference only and are not run**. Do not add them to compose files, build images for them, or wire them into deployment.
 
 ## Working style
 

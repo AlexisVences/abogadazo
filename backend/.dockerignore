@@ -14,6 +14,5 @@ __pycache__
 .semgrep
 # Not part of the runtime image
 tests
-node-api
 Dockerfile
 .dockerignore

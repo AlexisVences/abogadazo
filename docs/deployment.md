@@ -50,7 +50,7 @@ Convención de dominios usada abajo (cámbialos por los tuyos): web en `https://
 
    (Neon la entrega como `postgresql://...`; añade `+psycopg` después de `postgresql`.) Para el respaldo se usa la forma sin `+psycopg` (`postgresql://...?sslmode=require`).
 4. **Extensiones.** Las migraciones ejecutan `CREATE EXTENSION IF NOT EXISTS` para `pg_trgm` (migración 03), `vector` y `unaccent` (migración 04); no tienes que crearlas a mano. Neon incluye las tres y permite crearlas al rol propietario por defecto (el que trae la cadena de conexión). Si prefieres crearlas tú antes, en el SQL Editor de Neon: `CREATE EXTENSION IF NOT EXISTS vector; CREATE EXTENSION IF NOT EXISTS pg_trgm; CREATE EXTENSION IF NOT EXISTS unaccent;`. Si una migración falla con "permission denied to create extension", la cadena usa un rol sin permiso: usa el rol propietario.
-5. El esquema lo crea **solo Alembic**. No cargues `database/schema.sql` (documenta tablas heredadas y no coincide con el modelo actual).
+5. El esquema lo crea **solo Alembic**. No cargues `database/schema.sql` en producción: es un volcado de referencia generado a partir de las migraciones; la única vía para crear o cambiar el esquema es Alembic.
 6. Neon pausa los proyectos inactivos en algunos planes: la primera petición tras una pausa puede tardar unos segundos. Es normal.
 
 ## 3. Render (backend)

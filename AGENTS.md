@@ -4,7 +4,7 @@
 
 `frontend/` is the React single-page application: UI lives in `src/components/`, route views in `src/pages/`, API clients in `src/services/`, and styles/assets in `src/styles/` and `src/assets/`. `backend/` is the active FastAPI monolith. Keep HTTP routes in `app/api/`, configuration and security in `app/core/`, models in `app/models/`, and integration logic in `app/services/`. Alembic migrations live in `backend/migrations/`; tests live in `backend/tests/`.
 
-`backend/node-api/` and `ai/` are legacy Express and Flask/RAG references; do not add production features there. Legal PDFs, agent data, and embeddings belong under `data/`.
+The earlier Express and Flask prototypes were removed from the tree (they remain in git history). Legal PDFs, agent data, and embeddings belong under `data/`.
 
 ## Build, Test, and Development Commands
 

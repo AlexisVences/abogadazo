@@ -268,7 +268,7 @@ database/schema.sql  Reference schema (Alembic is authoritative)
 docs/superpowers/    Design specs and implementation plans
 ```
 
-`backend/node-api/` and `ai/` are legacy prototypes kept only as reference. They are not run and receive no new features.
+The earlier Express and Flask/FAISS prototypes were removed from the tree; they remain only in git history.
 
 ## Disclaimer
 

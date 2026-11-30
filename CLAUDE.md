@@ -4,18 +4,13 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project overview
 
-Avizum is a Mexican traffic-law consultation project. The **active backend is a single FastAPI modular monolith using PostgreSQL** (`backend/`). Two other backends exist only as reference and must not receive new features:
-
-- `backend/node-api/` — legacy Express API (not run)
-- `ai/` — legacy Flask/RAG reference and index build utility (not run)
+Avizum is a Mexican traffic-law consultation project. The **only backend is a single FastAPI modular monolith using PostgreSQL** (`backend/`). The earlier Express and Flask prototypes were removed from the tree; they remain only in git history.
 
 ## Repository layout
 
 ```
 frontend/              React single-page application
 backend/                Active FastAPI application, Alembic migrations and tests
-backend/node-api/       Legacy Express API (not run)
-ai/                     Legacy Flask/RAG reference and index build utility (not run)
 data/
   sources.json          Manifest of official sources (URL, reform date, expected counts)
   legal-sources/        Official PDFs (downloaded by scripts.fetch_sources, not committed)
@@ -93,4 +88,4 @@ This does not apply to routine work using technology already established in this
 - React: `PascalCase` component/page filenames (e.g. `AdministrarUsuarios.js`), camelCase variables/functions, API calls kept in `src/services/`. CRA's ESLint config runs with the frontend tooling.
 - Add backend tests as `backend/tests/test_*.py` using pytest and the shared `conftest.py` fixtures; cover authentication, ownership, validation, and response status codes when changing an endpoint. Run `uv run pytest` before submitting changes.
 - Commits/PRs: concise, imperative commit messages, often with Conventional Commit prefixes (e.g. `refactor: migrate backend to FastAPI`, `feat: add agent import endpoint`). PRs should explain user-visible and database/API impact, list validation performed, include screenshots for UI changes, and explicitly call out new migrations, configuration variables, or security-sensitive behavior.
-- Database credentials are not stored in the repo; `backend/.env.example` / `ai/.env.example` contain safe placeholders only.
+- Database credentials are not stored in the repo; `backend/.env.example` and `frontend/.env.example` contain safe placeholders only.
