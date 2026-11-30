@@ -99,7 +99,7 @@ Crea todas con **tu GitHub** (botón "Continue with GitHub") para no manejar con
   nameservers en tu registrador; la propagación puede tardar de minutos a horas.)
 - [x] **3.3 Neon** (neon.tech). Cuenta nueva con tu GitHub. Esta es la cuenta de **producción**; no tiene relación con
   el prototipo viejo.
-- [ ] **3.4 Google Cloud** (console.cloud.google.com). Entra con tu cuenta de Google, con verificación en dos pasos.
+- [x] **3.4 Google Cloud** (console.cloud.google.com). Entra con tu cuenta de Google, con verificación en dos pasos.
   El proyecto y la facturación se configuran en la Fase 5.
 - [ ] **3.5 Resend** (resend.com). Cuenta con tu GitHub.
 - [ ] **3.6 Sentry** (sentry.io), *opcional*. Cuenta con tu GitHub, crea un proyecto **FastAPI/Python** y copia el DSN
@@ -120,7 +120,7 @@ Crea todas con **tu GitHub** (botón "Continue with GitHub") para no manejar con
 - [x] **4.3 Convertirla al formato de la app.** Añade `+psycopg` justo después de `postgresql`:
   `postgresql+psycopg://USUARIO:CONTRASENA@ep-xxxx....neon.tech/neondb?sslmode=require`
   Guárdala en tu gestor de contraseñas como **"Avizum DATABASE_URL (producción)"**.
-- [ ] **4.4 Nota de seguridad.** Esa cadena es una llave de la base. Solo va en (a) Google Secret Manager y (b) tu
+- [x] **4.4 Nota de seguridad.** Esa cadena es una llave de la base. Solo va en (a) Google Secret Manager y (b) tu
   terminal cuando cargues los datos. Nunca en un archivo del repo. El repo es público y ya tuvimos una fuga así.
 - [ ] **4.5 Las extensiones** (`vector`, `pg_trgm`, `unaccent`) las crean las migraciones solas; no hagas nada.
 
@@ -131,17 +131,19 @@ Crea todas con **tu GitHub** (botón "Continue with GitHub") para no manejar con
 El código ya está en el repo: `.github/workflows/deploy-backend.yml` (despliegue) y `infra/gcp-setup.sh`
 (preparación). Detalle técnico en `deployment.md` §3.
 
-- [ ] **5.0 Llevar el workflow a `main`.** `git push`, Pull Request, CI en verde, merge. El workflow "Deploy backend"
+- [x] **5.0 Llevar el workflow a `main`.** `git push`, Pull Request, CI en verde, merge. El workflow "Deploy backend"
   aparecerá como **omitido** (skipped): es lo esperado hasta el paso 5.5.
-- [ ] **5.1 Crear el proyecto.** En console.cloud.google.com: selector de proyectos → *New project* → nombre `avizum`.
+- [x] **5.1 Crear el proyecto.** En console.cloud.google.com: selector de proyectos → *New project* → nombre `avizum`.
   Anota el **Project ID** (puede ser algo como `avizum-123456`; no siempre es igual al nombre).
-- [ ] **5.2 Facturación y alerta.** *Billing* → asocia una cuenta de facturación (pide tarjeta). Luego *Budgets &
-  alerts → Create budget*: monto US$5, alertas al 50 %, 90 % y 100 %. **La alerta avisa, no corta el gasto**; lo que
-  acota el consumo es el máximo de 1 instancia (ya configurado). Revisa en pantalla las condiciones vigentes de la
-  capa gratuita.
-- [ ] **5.3 Clave de OpenAI de producción.** platform.openai.com → *API keys → Create new secret key*, nombre
+- [x] **5.2 Facturación y topes.** *Billing* → asocia una cuenta de facturación (pide tarjeta). En *Budgets & alerts* se
+  crean dos presupuestos:
+  - **Spend cap enforcement**, proyecto `avizum`, servicio **Cloud Run**, US$10 al mes. **Pausa la API** si se supera
+    (hasta el mes siguiente o hasta levantarlo en el presupuesto, "Lift spend cap"; puede tardar hasta 1 hora en
+    volver). El corte no es instantáneo. Se calcula con costos brutos estimados.
+  - **Alerts only**, todo el proyecto, US$5 (50/90/100 %). Solo avisa; cubre lo que el tope no (imágenes, secretos).
+- [x] **5.3 Clave de OpenAI de producción.** platform.openai.com → *API keys → Create new secret key*, nombre
   `avizum-produccion`. Guárdala en tu gestor de contraseñas.
-- [ ] **5.4 Preparar Google Cloud.** En la consola, abre **Cloud Shell** (icono `>_`) y corre:
+- [x] **5.4 Preparar Google Cloud.** En la consola, abre **Cloud Shell** (icono `>_`) y corre:
 
   ```bash
   git clone https://github.com/AlexisVences/avizum.git && cd avizum
@@ -150,15 +152,15 @@ El código ya está en el repo: `.github/workflows/deploy-backend.yml` (desplieg
 
   Te pedirá la cadena de Neon (paso 4.3) y la clave de OpenAI; **no se ven al pegarlas**, es normal. El secreto JWT se
   genera solo. Al final imprime 4 variables. Si falla, copia el error (sin claves). Se puede volver a correr.
-- [ ] **5.5 Variables en GitHub.** Repo → *Settings → Secrets and variables → Actions* → pestaña **Variables** → *New
+- [x] **5.5 Variables en GitHub.** Repo → *Settings → Secrets and variables → Actions* → pestaña **Variables** → *New
   repository variable*, una por cada una de las 4: `GCP_PROJECT_ID`, `GCP_WIF_PROVIDER`, `GCP_DEPLOY_SA`,
   `GCP_RUNTIME_SA`. No son secretas.
-- [ ] **5.6 Primer despliegue.** Espera ~5 minutos tras el paso 5.4 (los permisos tardan en propagarse). *Actions →
+- [x] **5.6 Primer despliegue.** Espera ~5 minutos tras el paso 5.4 (los permisos tardan en propagarse). *Actions →
   Deploy backend → Run workflow* (rama `main`). Debe quedar en verde; el resumen muestra la **URL del servicio**.
   - Si falla el paso de autenticación: revisa las 4 variables, o espera unos minutos y reintenta.
   - Si falla "Desplegar la API": en Cloud Run → `avizum-api` → *Logs*. `Unsafe production configuration` dice qué
     variable está mal.
-- [ ] **5.7 Comprobar.** `https://TU-URL/api/v1/health` → `{"status":"ok"}` y `/api/v1/health/ready` →
+- [x] **5.7 Comprobar.** `https://TU-URL/api/v1/health` → `{"status":"ok"}` y `/api/v1/health/ready` →
   `{"status":"ready"}`. Pásame la URL: la verifico y la pongo en el frontend.
 - [ ] **5.8 Confirmar el CD.** Desde ahora cada merge a `main` con CI verde despliega solo. Se comprueba con el
   siguiente PR (el de la URL en `_headers`).
@@ -174,37 +176,26 @@ y los agentes autorizados. Es una sola vez (después las reformas se reindexan a
 > OpenAI cuesta del orden de centavos (menos de un dólar casi con seguridad; revisa tu panel de OpenAI después).
 
 - [ ] **6.1 Aviso:** estos comandos **escriben** en la base a la que apunte `DATABASE_URL`. Aquí la base está vacía,
-  así que no hace falta respaldo previo, pero confirma dos veces el destino (paso 6.3) antes de correrlos.
-- [ ] **6.2 Terminal NUEVA**, sin guardar historial (empieza el comando con un espacio, o `set +o history`):
+  así que no hace falta respaldo previo, pero confirma el destino que te muestra el script antes de aceptar.
+- [ ] **6.2 Correr el script de carga** en tu computadora, desde la raíz del repo:
 
   ```bash
-  cd backend
-  uv sync --group dev --group ingest
-  export DATABASE_URL='postgresql+psycopg://...(la de Neon, paso 4.3)...'
-  export OPENAI_API_KEY='...'
+  bash infra/load-prod-data.sh
   ```
-- [ ] **6.3 Comprobar que apunta a producción y no a tu base local:**
-  `uv run python -c "from app.core.config import get_settings as g; print(g().database_url.split('@')[-1])"`
-  Debe imprimir el host de Neon (`ep-...neon.tech/...`), **no** `localhost`.
-- [ ] **6.4 Cargar todo, en este orden:**
 
-  ```bash
-  uv run alembic upgrade head                 # no hace nada si el despliegue ya migró
-  uv run python -m scripts.fetch_sources      # descarga y registra las fuentes oficiales
-  uv run python -m scripts.ingest_sources     # parte, vectoriza y guarda; también carga las sanciones verificadas
-  uv run python -m scripts.import_agents      # 1,287 agentes autorizados (717 vía pública + 570 sistemas tecnológicos)
-  uv run python -m scripts.sanctions status   # esperado: 250 verified, 0 pending
-  ```
-- [ ] **6.5 Limpiar:** `unset DATABASE_URL OPENAI_API_KEY` y cierra esa terminal.
-- [ ] **6.6 Verificación en Neon:** en su *SQL Editor* ejecuta
+  Pide la cadena **directa** de Neon (no se ve al pegarla), muestra a qué servidor va a escribir y exige que escribas
+  `produccion`. Rechaza bases que no sean de Neon y la cadena con pooler. La clave de OpenAI la toma de `backend/.env`.
+  Corre en orden: migraciones, registro de fuentes, indexado (carga también las sanciones verificadas), agentes
+  autorizados y resumen de sanciones (esperado: 250 verified, 0 pending, 0 stale). Se puede volver a correr.
+- [ ] **6.3 Verificación en Neon:** en su *SQL Editor* ejecuta
   `select count(*) from legal_chunks;` (≈3,500), `select count(*) from authorized_agents;` (1,287).
 
 ---
 
 ## Fase 7. Frontend en Cloudflare Pages (aquí queda activado el CD del frontend)
 
-- [ ] **7.1 Ajustar `frontend/public/_headers`** (lo hago yo cuando exista la URL del paso 5.7): poner la URL de Cloud
-  Run en la línea de `connect-src`. Va por PR a `main`.
+- [x] **7.1 Ajustar `frontend/public/_headers`** (hecho): `connect-src` apunta a la API en Cloud Run,
+  `https://avizum-api-182363136945.us-west1.run.app`.
 - [ ] **7.2 Crear el proyecto.** Cloudflare → *Workers & Pages → Create → Pages → Connect to Git* → tu repo `avizum`.
   (Si la interfaz solo te ofrece Workers, busca la opción **Pages / Connect to Git**; si ya no existe, dímelo y lo
   adaptamos.)
@@ -215,7 +206,7 @@ y los agentes autorizados. Es una sola vez (después las reformas se reindexan a
   - Build output directory: `build`
 - [ ] **7.4 Variables de entorno de build** (son públicas; se incrustan en el JavaScript, no pongas secretos):
   - `NODE_VERSION` = `24`
-  - `REACT_APP_API_URL` = la URL de Cloud Run seguida de `/api/v1`
+  - `REACT_APP_API_URL` = `https://avizum-api-182363136945.us-west1.run.app/api/v1`
   - `REACT_APP_GOOGLE_CLIENT_ID` = vacío por ahora (Fase 9)
 - [ ] **7.5 Primer build.** Cloudflare compila y te da una URL tipo `avizum.pages.dev`. Ábrela: debe cargar la página
   de inicio. (El login aún no funciona hasta el paso 7.7; es normal.)

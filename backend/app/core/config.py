@@ -2,7 +2,7 @@ from datetime import date
 from decimal import Decimal
 from functools import lru_cache
 
-from pydantic import SecretStr
+from pydantic import SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -62,6 +62,16 @@ class Settings(BaseSettings):
     uma_valid_from: date = date(2026, 2, 1)
     uma_valid_until: date = date(2027, 1, 31)
     uma_source: str = "INEGI, publicada en el DOF el 9 de enero de 2026 (https://www.inegi.org.mx/temas/uma/)"
+
+    @field_validator("database_url")
+    @classmethod
+    def use_psycopg3(cls, url: str) -> str:
+        """Providers (Neon, etc.) give postgresql:// URLs; SQLAlchemy would open those with psycopg2."""
+        url = url.strip()
+        for prefix in ("postgresql://", "postgres://"):
+            if url.startswith(prefix):
+                return "postgresql+psycopg://" + url[len(prefix):]
+        return url
 
     def production_problems(self) -> list[str]:
         problems = []
