@@ -75,7 +75,7 @@ Todo esto es en el navegador, en tu repositorio (`github.com/AlexisVences/avizum
   y `semgrep` deben quedar en verde. Si `backend` falla, **no mergees**: dime el error.
 - [x] **2.3 Mergear el PR a `main`.** Botón *Merge pull request*. Esto lleva a `main`: el workflow de backups ya sin
   falsos fallos, `render.yaml`, la limpieza de código muerto y este plan.
-- [ ] **2.4 Proteger `main`.** *Settings → Branches → Add branch ruleset* (o *Add classic branch protection rule*):
+- [x] **2.4 Proteger `main`.** *Settings → Branches → Add branch ruleset* (o *Add classic branch protection rule*):
   - Branch name pattern: `main`
   - Activar *Require a pull request before merging*
   - Activar *Require status checks to pass* y marcar `backend` y `frontend`
