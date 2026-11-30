@@ -70,10 +70,10 @@ las pruebas. Eso se configura en el paso 2.
 
 Todo esto es en el navegador, en tu repositorio (`github.com/AlexisVences/avizum`).
 
-- [ ] **2.1 Subir los commits pendientes.** En tu terminal: `git push` desde la rama `finaltouches`.
-- [ ] **2.2 Esperar el CI en verde.** En el PR de `finaltouches` hacia `main`, los jobs `backend`, `frontend`, `audit`
+- [x] **2.1 Subir los commits pendientes.** En tu terminal: `git push` desde la rama `finaltouches`.
+- [x] **2.2 Esperar el CI en verde.** En el PR de `finaltouches` hacia `main`, los jobs `backend`, `frontend`, `audit`
   y `semgrep` deben quedar en verde. Si `backend` falla, **no mergees**: dime el error.
-- [ ] **2.3 Mergear el PR a `main`.** Botón *Merge pull request*. Esto lleva a `main`: el workflow de backups ya sin
+- [x] **2.3 Mergear el PR a `main`.** Botón *Merge pull request*. Esto lleva a `main`: el workflow de backups ya sin
   falsos fallos, `render.yaml`, la limpieza de código muerto y este plan.
 - [ ] **2.4 Proteger `main`.** *Settings → Branches → Add branch ruleset* (o *Add classic branch protection rule*):
   - Branch name pattern: `main`
@@ -82,9 +82,9 @@ Todo esto es en el navegador, en tu repositorio (`github.com/AlexisVences/avizum
   - Activar *Block force pushes*
   - Dejar *Require approvals* en 0 (trabajas solo)
   - **Verificación:** intenta `git push origin main` desde tu terminal con un commit nuevo: debe rechazarlo.
-- [ ] **2.5 Dependabot.** Hay 3 PRs viejos (`#18`, `#31`, `#32`). Ciérralos sin mergear: ahora Dependabot agrupa las
+- [x] **2.5 Dependabot.** Hay 3 PRs viejos (`#18`, `#31`, `#32`). Ciérralos sin mergear: ahora Dependabot agrupa las
   acciones en un solo PR mensual y volverá a proponerlos juntos.
-- [ ] **2.6 Cerrar Issues de fuentes** `#36` y `#37` (Código Fiscal) si ya reindexaste esa fuente.
+- [x] **2.6 Cerrar Issues de fuentes** `#36` y `#37` (Código Fiscal) si ya reindexaste esa fuente.
 
 ---
 
