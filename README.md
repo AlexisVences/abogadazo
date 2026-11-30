@@ -185,7 +185,7 @@ Comparing models, `gpt-5-nano` cited worse (35 answers that used tools and cited
 
 ## Deployment
 
-Container image (`backend/Dockerfile`), Cloudflare Pages headers, encrypted backups and the full Render/Neon/Resend walkthrough (in Spanish) are in [`docs/deployment.md`](docs/deployment.md).
+Container image (`backend/Dockerfile`), Cloudflare Pages headers, encrypted backups and the full Cloud Run/Neon/Resend walkthrough (in Spanish) are in [`docs/deployment.md`](docs/deployment.md).
 
 ## Quick start
 

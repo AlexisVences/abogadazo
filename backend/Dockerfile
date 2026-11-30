@@ -1,4 +1,4 @@
-# Avizum API. Build context is backend/ (Render: Dockerfile Path backend/Dockerfile, Docker Build Context backend).
+# Avizum API. Build context is backend/ (deployed to Google Cloud Run by .github/workflows/deploy-backend.yml).
 # Only the FastAPI app, Alembic migrations and the helper scripts go in; no dev or ingest dependencies.
 # The offline ingestion scripts need PyMuPDF/tiktoken and ../data, which are deliberately not in this image
 # (see docs/deployment.md, "Carga inicial de datos").
