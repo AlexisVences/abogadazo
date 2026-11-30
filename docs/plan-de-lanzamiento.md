@@ -162,7 +162,7 @@ El código ya está en el repo: `.github/workflows/deploy-backend.yml` (desplieg
     variable está mal.
 - [x] **5.7 Comprobar.** `https://TU-URL/api/v1/health` → `{"status":"ok"}` y `/api/v1/health/ready` →
   `{"status":"ready"}`. Pásame la URL: la verifico y la pongo en el frontend.
-- [ ] **5.8 Confirmar el CD.** Desde ahora cada merge a `main` con CI verde despliega solo. Se comprueba con el
+- [x] **5.8 Confirmar el CD.** Desde ahora cada merge a `main` con CI verde despliega solo. Se comprueba con el
   siguiente PR (el de la URL en `_headers`).
 
 ---
@@ -175,9 +175,9 @@ y los agentes autorizados. Es una sola vez (después las reformas se reindexan a
 > **Tamaño y costo:** tu base local tiene 32 fuentes vigentes, ~3,500 fragmentos y 1,287 agentes. Vectorizar eso con
 > OpenAI cuesta del orden de centavos (menos de un dólar casi con seguridad; revisa tu panel de OpenAI después).
 
-- [ ] **6.1 Aviso:** estos comandos **escriben** en la base a la que apunte `DATABASE_URL`. Aquí la base está vacía,
+- [x] **6.1 Aviso:** estos comandos **escriben** en la base a la que apunte `DATABASE_URL`. Aquí la base está vacía,
   así que no hace falta respaldo previo, pero confirma el destino que te muestra el script antes de aceptar.
-- [ ] **6.2 Correr el script de carga** en tu computadora, desde la raíz del repo:
+- [x] **6.2 Correr el script de carga** en tu computadora, desde la raíz del repo:
 
   ```bash
   bash infra/load-prod-data.sh
