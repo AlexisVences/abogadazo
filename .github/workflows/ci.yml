@@ -107,20 +107,16 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
 
-      # continue-on-error en ambos pasos refleja el estado real: hoy fallan por hallazgos conocidos
-      # y no se pueden corregir dentro de este cambio. Quitar la línea cuando se resuelvan; el
-      # resultado sigue visible como anotación en el job.
+      # Informativos a propósito (continue-on-error): hoy pasan limpios, pero un CVE nuevo en una
+      # dependencia no debe romper todos los PRs ni mandar correos de fallo. El resultado queda visible
+      # como anotación en el job; revísalo antes de cada despliegue.
       - name: pip-audit (backend, dependencias de producción)
-        # Hoy: dnspython 2.8.0 (CVE-2026-114605), corregido en 2.9.0 (actualizar backend/uv.lock).
         continue-on-error: true
         run: |
           uv export --project backend --frozen --no-dev --no-emit-project -o "$RUNNER_TEMP/requirements.txt"
           uvx pip-audit --disable-pip --no-deps -r "$RUNNER_TEMP/requirements.txt"
 
       - name: npm audit (frontend)
-        # Hoy: 22 high y 2 critical. react-scripts y todo el toolchain de build están en
-        # "dependencies", así que --omit=dev no los excluye; el npm audit fix --force propuesto
-        # no es viable (react-scripts@0.0.0).
         continue-on-error: true
         working-directory: frontend
         run: |
@@ -135,10 +131,7 @@ jobs:
 
       - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
 
-      # No bloqueante todavía: con --error hoy hay 2 hallazgos fuera de los directorios heredados
-      # (frontend/public/index.html missing-integrity y frontend/scripts/build_cdmx_map.py
-      # dynamic-urllib-use-detected). Quitar continue-on-error al resolverlos o marcarlos con nosemgrep.
-      # backend/node-api y ai son de referencia y no se ejecutan, por eso se excluyen.
+      # Informativo (continue-on-error) para que una regla nueva de la comunidad no rompa los PRs.
       - name: Semgrep
         continue-on-error: true
-        run: uvx semgrep scan --config auto --error --exclude backend/node-api --exclude ai .
+        run: uvx semgrep scan --config auto --error .

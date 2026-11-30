@@ -55,7 +55,8 @@ def simplify(points, tolerance):
 
 
 def main() -> None:
-    raw = Path(sys.argv[1]).read_bytes() if len(sys.argv) > 1 else urllib.request.urlopen(URL, timeout=60).read()
+    # URL is a module constant (https, official CDMX open-data portal), never user input.
+    raw = Path(sys.argv[1]).read_bytes() if len(sys.argv) > 1 else urllib.request.urlopen(URL, timeout=60).read()  # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected
     features = json.loads(raw)["features"]
     rings = [(f["properties"]["NOMGEO"], [r for poly in (f["geometry"]["coordinates"] if f["geometry"]["type"] == "MultiPolygon" else [f["geometry"]["coordinates"]]) for r in poly]) for f in features]
     lons = [x for _, rs in rings for r in rs for x, _ in r]

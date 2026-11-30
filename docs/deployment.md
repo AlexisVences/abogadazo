@@ -50,7 +50,7 @@ Convención de dominios usada abajo (cámbialos por los tuyos): web en `https://
 
    (Neon la entrega como `postgresql://...`; añade `+psycopg` después de `postgresql`.) Para el respaldo se usa la forma sin `+psycopg` (`postgresql://...?sslmode=require`).
 4. **Extensiones.** Las migraciones ejecutan `CREATE EXTENSION IF NOT EXISTS` para `pg_trgm` (migración 03), `vector` y `unaccent` (migración 04); no tienes que crearlas a mano. Neon incluye las tres y permite crearlas al rol propietario por defecto (el que trae la cadena de conexión). Si prefieres crearlas tú antes, en el SQL Editor de Neon: `CREATE EXTENSION IF NOT EXISTS vector; CREATE EXTENSION IF NOT EXISTS pg_trgm; CREATE EXTENSION IF NOT EXISTS unaccent;`. Si una migración falla con "permission denied to create extension", la cadena usa un rol sin permiso: usa el rol propietario.
-5. El esquema lo crea **solo Alembic**. No cargues `database/schema.sql` (documenta tablas heredadas y no coincide con el modelo actual).
+5. El esquema lo crea **solo Alembic**. No cargues `database/schema.sql` en producción: es un volcado de referencia generado a partir de las migraciones; la única vía para crear o cambiar el esquema es Alembic.
 6. Neon pausa los proyectos inactivos en algunos planes: la primera petición tras una pausa puede tardar unos segundos. Es normal.
 
 ## 3. Render (backend)
@@ -187,6 +187,8 @@ Precauciones: (a) esto escribe en producción; haz antes un respaldo manual (wor
 ## 8. Respaldos cifrados
 
 El workflow `.github/workflows/backup-db.yml` corre a diario (y a demanda en Actions > Backup DB > Run workflow): `pg_dump` de Neon, cifrado con `age` y subida como artefacto con 14 días de retención.
+
+Mientras no existan los secretos `DATABASE_URL_BACKUP` y `AGE_PUBLIC_KEY`, el workflow termina en verde con un aviso ("Respaldo no configurado"), sin mandar correos de fallo. Si configuras solo uno de los dos, **falla a propósito** para avisarte de la configuración a medias. Revisa que el aviso desaparezca (y aparezca el artefacto) después de configurarlos.
 
 **Por qué el cifrado es obligatorio.** El repositorio es **público**: los artefactos de un repositorio público los puede descargar cualquier usuario de GitHub con sesión iniciada. Un volcado contiene datos personales (correos, conversaciones, hashes de contraseña). Subirlo sin cifrar equivale a publicarlo. Por eso el workflow solo sube un `.age` cifrado con la clave **pública**, y falla antes de volcar nada si esa clave falta (no existe ruta que suba un volcado sin cifrar). La clave **privada** no se sube nunca a GitHub.
 

@@ -1,8 +1,8 @@
 # Evaluación del asistente legal de tránsito (Fase 4) — informe
 
-Fecha: 2026-10-16. Modelo de producción evaluado: `gpt-5-mini` (`reasoning_effort` bajo). Todo lo de abajo sale de archivos
-versionados: casos (`data/eval/*.jsonl`), corridas (`data/eval/runs/`), veredictos (`data/eval/reviews/`) y scripts
-(`backend/scripts/eval_*.py`, `judge_agent.py`, `export_review.py`).
+Fecha: 2026-10-16. Modelo de producción evaluado: `gpt-5-mini` (`reasoning_effort` bajo). Las cifras salen de corridas generadas
+localmente (`data/eval/runs/`, no versionadas por tamaño) y son reproducibles con los casos (`data/eval/*.jsonl`), los
+veredictos (`data/eval/reviews/`) y los scripts versionados (`backend/scripts/eval_*.py`, `judge_agent.py`, `export_review.py`).
 
 ## 1. Qué se midió y cómo
 

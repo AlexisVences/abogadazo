@@ -6,3 +6,7 @@ updates:
       interval: monthly
     cooldown:
       default-days: 7
+    # Un solo PR por mes con todas las actualizaciones de acciones, en vez de uno por acción.
+    groups:
+      github-actions:
+        patterns: ["*"]
