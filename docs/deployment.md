@@ -118,7 +118,7 @@ El contenedor arranca uvicorn con `--proxy-headers`, pero con `FORWARDED_ALLOW_I
    - `REACT_APP_API_URL` = `https://api.avizum.example.org/api/v1`
    - `REACT_APP_GOOGLE_CLIENT_ID` = el mismo ID que `GOOGLE_CLIENT_ID` del backend (vacío oculta el botón)
 4. `frontend/public/_redirects` hace que las rutas de React (`/login`, `/chat`...) sigan funcionando al recargar, y `frontend/public/_headers` añade las cabeceras de seguridad. Ambos se copian a `build/` solos.
-5. **Antes de desplegar, edita `_headers`**: sustituye `https://api.example.org` por el origen real de tu API (sin `/api/v1`).
+5. **Si cambia el dominio de la API**, actualiza `connect-src` en `_headers` (hoy `https://api.avizum.com.co`; va sin `/api/v1`).
 6. Custom domain: en el proyecto de Pages, **Custom domains > Set up a domain** (`avizum.example.org`). Cloudflare crea el DNS si el dominio está en su cuenta.
 7. En Google Cloud Console (credenciales OAuth web), añade `https://avizum.example.org` a los orígenes JavaScript autorizados.
 
@@ -195,7 +195,7 @@ Mientras no existan los secretos `DATABASE_URL_BACKUP` y `AGE_PUBLIC_KEY`, el wo
 Configuración (una sola vez):
 
 1. En tu máquina: `age-keygen -o avizum-backup.key` (imprime la clave pública `age1...`). Guarda `avizum-backup.key` **fuera del repositorio**, en un gestor de contraseñas y en una copia aparte (sin ella los respaldos son inservibles).
-2. GitHub > Settings > Secrets and variables > Actions: secreto `DATABASE_URL_BACKUP` (cadena **directa** de Neon con `postgresql://` y `?sslmode=require`; idealmente de un rol de solo lectura) y `AGE_PUBLIC_KEY` (la clave `age1...`; puede ser variable o secreto). Opcional: variable `PG_MAJOR` si Neon no usa PostgreSQL 17 (el cliente `pg_dump` debe ser de versión igual o mayor que el servidor).
+2. GitHub > Settings > Secrets and variables > Actions: secreto `DATABASE_URL_BACKUP` (cadena **directa** de Neon con `postgresql://` y `?sslmode=require`; idealmente de un rol de solo lectura) y `AGE_PUBLIC_KEY` (la clave `age1...`; puede ser variable o secreto). Opcional: variable `PG_MAJOR` si Neon no usa PostgreSQL 18 (el cliente `pg_dump` debe ser de versión igual o mayor que el servidor).
 3. Ejecuta el workflow una vez a mano y verifica que sube `avizum-db-backup`.
 
 **Alternativa**: un bucket privado (Cloudflare R2, Backblaze B2, S3) con acceso solo por clave. Cambia el último paso del workflow por una subida con credenciales en secretos. Sigue siendo buena idea cifrar con `age` antes de subir.

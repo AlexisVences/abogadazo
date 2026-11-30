@@ -25,7 +25,7 @@ jobs:
     env:
       # Version mayor de PostgreSQL de tu proyecto Neon (pg_dump debe ser >= la del servidor). Cambiala con la
       # variable de repositorio PG_MAJOR si Neon sube de version.
-      PG_MAJOR: ${{ vars.PG_MAJOR || '17' }}
+      PG_MAJOR: ${{ vars.PG_MAJOR || '18' }}
     steps:
       # Tres estados:
       #  - ningun secreto: el respaldo aun no esta configurado (no hay base de produccion). Se avisa y termina en
