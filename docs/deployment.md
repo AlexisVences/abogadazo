@@ -188,6 +188,8 @@ Precauciones: (a) esto escribe en producción; haz antes un respaldo manual (wor
 
 El workflow `.github/workflows/backup-db.yml` corre a diario (y a demanda en Actions > Backup DB > Run workflow): `pg_dump` de Neon, cifrado con `age` y subida como artefacto con 14 días de retención.
 
+Mientras no existan los secretos `DATABASE_URL_BACKUP` y `AGE_PUBLIC_KEY`, el workflow termina en verde con un aviso ("Respaldo no configurado"), sin mandar correos de fallo. Si configuras solo uno de los dos, **falla a propósito** para avisarte de la configuración a medias. Revisa que el aviso desaparezca (y aparezca el artefacto) después de configurarlos.
+
 **Por qué el cifrado es obligatorio.** El repositorio es **público**: los artefactos de un repositorio público los puede descargar cualquier usuario de GitHub con sesión iniciada. Un volcado contiene datos personales (correos, conversaciones, hashes de contraseña). Subirlo sin cifrar equivale a publicarlo. Por eso el workflow solo sube un `.age` cifrado con la clave **pública**, y falla antes de volcar nada si esa clave falta (no existe ruta que suba un volcado sin cifrar). La clave **privada** no se sube nunca a GitHub.
 
 Configuración (una sola vez):

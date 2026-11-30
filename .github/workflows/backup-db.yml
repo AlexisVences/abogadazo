@@ -27,28 +27,45 @@ jobs:
       # variable de repositorio PG_MAJOR si Neon sube de version.
       PG_MAJOR: ${{ vars.PG_MAJOR || '17' }}
     steps:
-      - name: Comprobar secretos (falla cerrado)
+      # Tres estados:
+      #  - ningun secreto: el respaldo aun no esta configurado (no hay base de produccion). Se avisa y termina en
+      #    verde para no mandar un correo de fallo por dia.
+      #  - configuracion a medias (URL sin clave publica, o al reves, o clave invalida): FALLA, no se vuelca nada.
+      #  - ambos presentes: se respalda, y cualquier fallo real si avisa.
+      - name: Comprobar secretos (falla cerrado si la configuracion esta a medias)
+        id: cfg
         env:
           DATABASE_URL_BACKUP: ${{ secrets.DATABASE_URL_BACKUP }}
           AGE_PUBLIC_KEY: ${{ secrets.AGE_PUBLIC_KEY || vars.AGE_PUBLIC_KEY }}
         run: |
+          if [ -z "$DATABASE_URL_BACKUP" ] && [ -z "$AGE_PUBLIC_KEY" ]; then
+            echo "::warning::Respaldo no configurado (faltan DATABASE_URL_BACKUP y AGE_PUBLIC_KEY). Se omite sin error; configurarlo antes del lanzamiento (docs/deployment.md)."
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           if [ -z "$DATABASE_URL_BACKUP" ]; then echo "::error::Falta el secreto DATABASE_URL_BACKUP"; exit 1; fi
           case "$AGE_PUBLIC_KEY" in
             age1*) ;;
             *) echo "::error::AGE_PUBLIC_KEY falta o no es una clave publica age (debe empezar por age1). No se genera ningun volcado."; exit 1 ;;
           esac
+          echo "configured=true" >> "$GITHUB_OUTPUT"
 
       - name: Instalar cliente de PostgreSQL y age
+        if: steps.cfg.outputs.configured == 'true'
         run: |
           sudo install -d /usr/share/postgresql-common/pgdg
-          sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          sudo curl -fsSL --retry 5 --retry-delay 5 --retry-all-errors -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
           echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list >/dev/null
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq "postgresql-client-${PG_MAJOR}" age
+          for attempt in 1 2 3 4; do
+            sudo apt-get update -qq && sudo apt-get install -y -qq "postgresql-client-${PG_MAJOR}" age && break
+            [ "$attempt" -lt 4 ] || { echo "::error::No se pudo instalar pg_dump/age tras 4 intentos"; exit 1; }
+            echo "Intento $attempt fallido; reintentando en 20 s"; sleep 20
+          done
           "/usr/lib/postgresql/${PG_MAJOR}/bin/pg_dump" --version
           age --version
 
       - name: Volcar y cifrar (el volcado sin cifrar nunca toca el disco)
+        if: steps.cfg.outputs.configured == 'true'
         env:
           DATABASE_URL_BACKUP: ${{ secrets.DATABASE_URL_BACKUP }}
           AGE_PUBLIC_KEY: ${{ secrets.AGE_PUBLIC_KEY || vars.AGE_PUBLIC_KEY }}
@@ -65,6 +82,7 @@ jobs:
           head -c 21 "out/avizum-${stamp}.dump.age" | grep -q "age-encryption.org" || { echo "::error::La salida no es un archivo age"; exit 1; }
 
       - name: Subir artefacto cifrado (14 dias)
+        if: steps.cfg.outputs.configured == 'true'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: avizum-db-backup
