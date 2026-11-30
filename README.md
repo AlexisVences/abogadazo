@@ -144,7 +144,7 @@ Recall alone only says whether the right passage reached the model, not whether 
 | Sanction amounts | exact amount, and never the amount of a neighbouring conduct | 26 cases whose ground truth is the human-verified row, not the retriever or the model |
 | System | latency (mean / p95), cost per answer, execution errors | recorded on every run |
 
-Each run is saved as its own file in `data/eval/runs/` with the answer, tools, citations and token cost, and every pipeline change (chunking, rewriting, reranking) was measured on the same sets before being kept or discarded. Because the model is not deterministic, cases run more than once.
+Each run is saved as its own file in `data/eval/runs/` (generated locally, not versioned) with the answer, tools, citations and token cost, and every pipeline change (chunking, rewriting, reranking) was measured on the same sets before being kept or discarded. Because the model is not deterministic, cases run more than once.
 
 ### Measured
 

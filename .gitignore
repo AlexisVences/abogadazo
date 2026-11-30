@@ -32,3 +32,6 @@ venv/
 # Official PDFs are reproducible with scripts.fetch_sources (manual ones must be whitelisted)
 data/legal-sources/*.pdf
 data/legal-sources/*.part
+
+# Evaluation runs are generated locally by scripts.eval_agent / judge_agent (large, regenerable); not versioned
+data/eval/runs/

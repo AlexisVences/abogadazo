@@ -10,7 +10,7 @@ import urllib.request
 from pathlib import Path
 
 EXTRA_CHAIN = Path(__file__).resolve().parents[2] / "scripts" / "certs" / "lets-encrypt-yr2-chain.pem"
-USER_AGENT = "Avizum source watch (+https://github.com/AlexisVences/abogadazo)"
+USER_AGENT = "Avizum source watch (+https://github.com/AlexisVences/avizum)"
 MAX_PDF_BYTES = 100 * 1024 * 1024  # the largest official PDF is a few MB; anything near this is not a law
 MAX_PAGE_BYTES = 5 * 1024 * 1024
 
