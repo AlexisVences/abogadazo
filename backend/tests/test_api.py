@@ -1,8 +1,9 @@
 from app.core.security import create_access_token, hash_password
+from tests.accounts_helpers import create_account
 
 
 def register(client, email="ana@example.com"):
-    return client.post("/api/v1/auth/register", json={"first_name": "Ana", "last_name": "López", "email": email, "password": "a secure password", "accepted_terms": True})
+    return create_account(client, email)
 
 
 def auth_headers(client):
@@ -19,8 +20,8 @@ def test_registration_login_and_no_self_assigned_admin(client):
     http, _ = client
     result = register(http)
     assert result.status_code == 201
-    assert result.json()["role"] == "user"
-    assert "username" not in result.json()
+    assert result.json()["user"]["role"] == "user"
+    assert "username" not in result.json()["user"]
     assert http.post("/api/v1/auth/login", json={"email": "ana@example.com", "password": "wrong"}).status_code == 401
     assert http.post("/api/v1/auth/login", json={"email": "ana@example.com", "password": "a secure password"}).status_code == 200
     assert http.get("/api/v1/admin/users", headers=auth_headers(http)).status_code == 403
@@ -29,7 +30,7 @@ def test_registration_login_and_no_self_assigned_admin(client):
 def test_registration_rejects_duplicate_email(client):
     http, _ = client
     assert register(http).status_code == 201
-    duplicate = register(http)
+    duplicate = http.post("/api/v1/auth/register", json={"first_name": "Ana", "last_name": "López", "email": "ana@example.com", "password": "a secure password", "accepted_terms": True})
     assert duplicate.status_code == 409
 
 

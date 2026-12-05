@@ -2,14 +2,15 @@
 -- PostgreSQL database dump
 --
 
-\restrict P0a17aXQ7FepzdUHgi600rHc3tKhRR8aFGjqaW8ekaXID8AuVwmdbzZF7EFLJyn
+\restrict T5bQNRW63KUKXa6dIXnaeGIl6xFTZeTM9YLe2IzBaA0ZmdGjVV5OEdodfzLNllo
 
--- Dumped from database version 16.15 (Debian 16.15-1.pgdg12+2)
--- Dumped by pg_dump version 16.15 (Debian 16.15-1.pgdg12+2)
+-- Dumped from database version 18.7 (Debian 18.7-1.pgdg12+2)
+-- Dumped by pg_dump version 18.7 (Debian 18.7-1.pgdg12+2)
 
 SET statement_timeout = 0;
 SET lock_timeout = 0;
 SET idle_in_transaction_session_timeout = 0;
+SET transaction_timeout = 0;
 SET client_encoding = 'UTF8';
 SET standard_conforming_strings = on;
 SELECT pg_catalog.set_config('search_path', '', false);
@@ -607,6 +608,26 @@ ALTER SEQUENCE public.official_sources_id_seq OWNED BY public.official_sources.i
 
 
 --
+-- Name: pending_registrations; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.pending_registrations (
+    id character varying(64) NOT NULL,
+    email character varying(255) NOT NULL,
+    first_name character varying(100) NOT NULL,
+    last_name character varying(100) NOT NULL,
+    password_hash character varying(255) NOT NULL,
+    code_hash character varying(64) NOT NULL,
+    attempts integer DEFAULT 0 NOT NULL,
+    sends integer DEFAULT 1 NOT NULL,
+    terms_version character varying(40) NOT NULL,
+    terms_accepted_at timestamp with time zone NOT NULL,
+    expires_at timestamp with time zone NOT NULL,
+    last_sent_at timestamp with time zone NOT NULL
+);
+
+
+--
 -- Name: users; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -852,6 +873,14 @@ ALTER TABLE ONLY public.official_sources
 
 
 --
+-- Name: pending_registrations pending_registrations_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.pending_registrations
+    ADD CONSTRAINT pending_registrations_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: authorized_agents uq_authorized_agents_plate_type; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1026,6 +1055,20 @@ CREATE INDEX ix_official_sources_slug ON public.official_sources USING btree (sl
 
 
 --
+-- Name: ix_pending_registrations_email; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_pending_registrations_email ON public.pending_registrations USING btree (email);
+
+
+--
+-- Name: ix_pending_registrations_last_sent_at; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX ix_pending_registrations_last_sent_at ON public.pending_registrations USING btree (last_sent_at);
+
+
+--
 -- Name: ix_users_email; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -1162,5 +1205,5 @@ ALTER TABLE ONLY public.messages
 -- PostgreSQL database dump complete
 --
 
-\unrestrict P0a17aXQ7FepzdUHgi600rHc3tKhRR8aFGjqaW8ekaXID8AuVwmdbzZF7EFLJyn
+\unrestrict T5bQNRW63KUKXa6dIXnaeGIl6xFTZeTM9YLe2IzBaA0ZmdGjVV5OEdodfzLNllo
 

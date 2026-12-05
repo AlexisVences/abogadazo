@@ -46,8 +46,20 @@ class LoginRequest(BaseModel):
     password: str
 
 
-class VerifyEmailRequest(BaseModel):
-    token: str = Field(min_length=1, max_length=200)
+class RegistrationStarted(BaseModel):
+    registration_id: str
+    email: EmailStr
+    expires_in_seconds: int
+    resend_after_seconds: int
+
+
+class ConfirmRegistrationRequest(BaseModel):
+    registration_id: str = Field(min_length=1, max_length=64)
+    code: str = Field(pattern=r"^[0-9]{6}$")
+
+
+class ResendCodeRequest(BaseModel):
+    registration_id: str = Field(min_length=1, max_length=64)
 
 
 class ForgotPasswordRequest(BaseModel):
@@ -75,11 +87,11 @@ class TokenResponse(BaseModel):
 
 
 class ProfileUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")  # the e-mail cannot be changed: sending it is a 422, not ignored
     first_name: str | None = Field(default=None, min_length=1, max_length=100)
     last_name: str | None = Field(default=None, min_length=1, max_length=100)
-    email: NormalisedEmail | None = None
     password: str | None = Field(default=None, min_length=8, max_length=128)
-    current_password: str | None = Field(default=None, max_length=128)  # required to change the email or the password
+    current_password: str | None = Field(default=None, max_length=128)  # required to change the password
 
 
 class OfficialSourcePublic(BaseModel):

@@ -7,6 +7,7 @@ from app.core.config import get_settings
 from app.main import create_app
 from app.models.domain import User
 from app.services.google_auth import GoogleIdentity, InvalidGoogleToken
+from app.core.security import hash_password
 
 CREDENTIAL = "x" * 40
 
@@ -49,7 +50,9 @@ def test_second_sign_in_reuses_the_account(google):
 
 def test_unverified_password_account_loses_its_password_when_the_owner_links_google(google):
     http, factory, _ = google
-    http.post("/api/v1/auth/register", json={"first_name": "Mal", "last_name": "Actor", "email": "ana@example.com", "password": "Contrase#a-1234", "accepted_terms": True})
+    with factory() as db:  # an unverified password account from before sign-up required a code
+        db.add(User(first_name="Mal", last_name="Actor", email="ana@example.com", password_hash=hash_password("Contrase#a-1234")))
+        db.commit()
     attacker = http.post("/api/v1/auth/login", json={"email": "ana@example.com", "password": "Contrase#a-1234"})
     assert attacker.status_code == 200
     attacker_headers = {"Authorization": f"Bearer {attacker.json()['access_token']}"}
@@ -92,18 +95,6 @@ def test_disabled_when_no_client_id(client, monkeypatch):
     http, _ = client
     monkeypatch.setattr(get_settings(), "google_client_id", None)
     assert http.post("/api/v1/auth/google", json={"credential": CREDENTIAL}).status_code == 503
-
-
-def test_changing_the_email_clears_verification(google):
-    http, factory, _ = google
-    token = http.post("/api/v1/auth/google", json={"credential": CREDENTIAL, "accepted_terms": True}).json()["access_token"]
-    headers = {"Authorization": f"Bearer {token}"}
-    # A Google-only account has no password to prove ownership with, so it cannot change its email yet.
-    assert http.patch("/api/v1/users/me", json={"email": "otro@example.com"}, headers=headers).status_code == 403
-    assert http.patch("/api/v1/users/me", json={"password": "my first password"}, headers=headers).status_code == 200
-    token = http.post("/api/v1/auth/login", json={"email": "ana@example.com", "password": "my first password"}).json()["access_token"]
-    response = http.patch("/api/v1/users/me", json={"email": "otro@example.com", "current_password": "my first password"}, headers={"Authorization": f"Bearer {token}"})
-    assert response.json()["email_verified"] is False
 
 
 def test_verifier_rejects_tokens_without_a_verified_email(monkeypatch):

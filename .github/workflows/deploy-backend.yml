@@ -81,7 +81,6 @@ jobs:
           FRONTEND_ORIGIN: ${{ vars.FRONTEND_ORIGIN || 'https://avizum.com.co' }}
           MAIL_FROM: ${{ vars.MAIL_FROM || 'Avizum <no-reply@avizum.com.co>' }}
           GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
-          REQUIRE_VERIFIED_EMAIL: ${{ vars.REQUIRE_VERIFIED_EMAIL || 'false' }}
           GLOBAL_DAILY_COST_USD_LIMIT: ${{ vars.GLOBAL_DAILY_COST_USD_LIMIT || '5' }}
           TRUSTED_PROXY_COUNT: ${{ vars.TRUSTED_PROXY_COUNT || '1' }}
           MAIL_ENABLED: ${{ vars.MAIL_ENABLED }}
@@ -100,7 +99,6 @@ jobs:
               "FRONTEND_URL": os.environ["FRONTEND_ORIGIN"],
               "MAIL_FROM": os.environ["MAIL_FROM"],
               "GOOGLE_CLIENT_ID": os.environ["GOOGLE_CLIENT_ID"],
-              "REQUIRE_VERIFIED_EMAIL": os.environ["REQUIRE_VERIFIED_EMAIL"],
               "GLOBAL_DAILY_COST_USD_LIMIT": os.environ["GLOBAL_DAILY_COST_USD_LIMIT"],
               "DAILY_USER_COST_USD_LIMIT": "0.25",
               "TRUSTED_PROXY_COUNT": os.environ["TRUSTED_PROXY_COUNT"],

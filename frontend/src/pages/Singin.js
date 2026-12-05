@@ -8,6 +8,26 @@ import Button from "../components/ui/Button";
 import authService from "../services/authService";
 import GoogleAuthSection from "../components/GoogleAuthSection";
 import TermsCheckbox from "../components/TermsCheckbox";
+import ConfirmarCodigo from "../components/ConfirmarCodigo";
+
+// Solo el id y el correo: permite recargar (p. ej. al volver de la app de correo) sin perder el paso del código.
+const CLAVE_PENDIENTE = "registroPendiente";
+const leerPendiente = () => {
+    try {
+        const guardado = JSON.parse(sessionStorage.getItem(CLAVE_PENDIENTE));
+        return guardado?.registrationId && guardado?.email ? guardado : null;
+    } catch (e) {
+        return null;
+    }
+};
+const guardarPendiente = (valor) => {
+    try {
+        if (valor) sessionStorage.setItem(CLAVE_PENDIENTE, JSON.stringify(valor));
+        else sessionStorage.removeItem(CLAVE_PENDIENTE);
+    } catch (e) {
+        /* sin almacenamiento: el paso solo vive en memoria */
+    }
+};
 
 const SignUp = () => {
     const [formData, setFormData] = useState({
@@ -19,7 +39,7 @@ const SignUp = () => {
     });
     const [accepted, setAccepted] = useState(false);
     const [termsError, setTermsError] = useState('');
-    const [registered, setRegistered] = useState(false);
+    const [pendiente, setPendiente] = useState(leerPendiente);
     const [error, setError] = useState('');
     const [loading, setLoading] = useState(false);
     const navigate = useNavigate();
@@ -54,13 +74,26 @@ const SignUp = () => {
 
         setLoading(true);
         try {
-            await createUser({ ...formData, acceptedTerms: true });
-            setRegistered(true);
+            const inicio = await createUser({ ...formData, acceptedTerms: true });
+            const nuevo = { registrationId: inicio.registration_id, email: inicio.email };
+            guardarPendiente(nuevo);
+            setPendiente(nuevo);
         } catch (err) {
             setError(err.message);
         } finally {
             setLoading(false);
         }
+    };
+
+    const confirmado = () => {
+        guardarPendiente(null);
+        navigate('/Bienvenida');
+    };
+
+    const reiniciar = (mensaje) => {
+        guardarPendiente(null);
+        setPendiente(null);
+        setError(mensaje);
     };
 
     return (
@@ -82,15 +115,13 @@ const SignUp = () => {
                             </div>
                         )}
 
-                        {registered ? (
-                            <div role="status" className="tw-text-sm tw-text-ink">
-                                <p className="tw-mt-0 tw-mb-4">
-                                    Cuenta creada. Te enviamos un correo para verificar tu cuenta.
-                                </p>
-                                <Link to="/Login" className="tw-font-semibold tw-text-azul hover:tw-text-magenta tw-no-underline">
-                                    Ir a iniciar sesión
-                                </Link>
-                            </div>
+                        {pendiente ? (
+                            <ConfirmarCodigo
+                                registrationId={pendiente.registrationId}
+                                email={pendiente.email}
+                                onConfirmed={confirmado}
+                                onRestart={reiniciar}
+                            />
                         ) : (
                         <form onSubmit={handleSubmit}>
                             <div className="tw-grid tw-grid-cols-2 tw-gap-3 tw-mb-4">
@@ -144,7 +175,7 @@ const SignUp = () => {
                         </form>
                         )}
 
-                        {!registered && (
+                        {!pendiente && (
                             <GoogleAuthSection text="signup_with" signIn={handleGoogle} onError={setError} />
                         )}
 

@@ -41,6 +41,28 @@ class User(Timestamped, Base):
         return self.email_verified_at is not None
 
 
+class PendingRegistration(Base):
+    """A sign-up waiting for its e-mailed code. No `users` row exists until the code is confirmed.
+
+    Several may exist for one address (each has its own id, known only to the browser that started it), so
+    someone else registering your address cannot replace the password you typed. Rows older than a day are deleted.
+    """
+
+    __tablename__ = "pending_registrations"
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    email: Mapped[str] = mapped_column(String(255), index=True)
+    first_name: Mapped[str] = mapped_column(String(100))
+    last_name: Mapped[str] = mapped_column(String(100))
+    password_hash: Mapped[str] = mapped_column(String(255))
+    code_hash: Mapped[str] = mapped_column(String(64))  # HMAC: six digits would be trivial to brute force unkeyed
+    attempts: Mapped[int] = mapped_column(default=0, server_default="0", nullable=False)
+    sends: Mapped[int] = mapped_column(default=1, server_default="1", nullable=False)
+    terms_version: Mapped[str] = mapped_column(String(40))
+    terms_accepted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    last_sent_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)
+
+
 class EmailTokenPurpose(str, enum.Enum):
     VERIFY = "verify"
     RESET = "reset"

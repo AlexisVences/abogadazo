@@ -25,7 +25,7 @@ usuarios no ven esa URL y la sesión viaja en un token Bearer, no en cookies. En
 - [ ] 2. Proyecto Neon creado, extensiones habilitadas, cadenas de conexión guardadas.
 - [ ] 3. Google Cloud preparado (`infra/gcp-setup.sh`), variables en GitHub y primer despliegue en verde.
 - [ ] 4. Cloudflare Pages creado, `REACT_APP_API_URL` puesta, CSP revisada.
-- [ ] 5. Resend: dominio verificado (SPF, DKIM, DMARC) y `REQUIRE_VERIFIED_EMAIL` activado.
+- [ ] 5. Resend: dominio verificado (SPF, DKIM, DMARC), clave guardada y `MAIL_ENABLED=true`.
 - [ ] 6. Primer administrador creado.
 - [ ] 7. Datos legales cargados (fuentes e índice).
 - [ ] 8. Respaldos cifrados configurados y restauración probada.
@@ -105,7 +105,6 @@ siguiente despliegue:
 | `FRONTEND_ORIGIN` (CORS y enlaces de correo) | `https://avizum.com.co` |
 | `MAIL_FROM` | `Avizum <no-reply@avizum.com.co>` |
 | `GOOGLE_CLIENT_ID` | vacío (desactiva el acceso con Google) |
-| `REQUIRE_VERIFIED_EMAIL` | `false` hasta comprobar que Resend entrega |
 | `GLOBAL_DAILY_COST_USD_LIMIT` | `5` |
 | `TRUSTED_PROXY_COUNT` | `1` (verifícalo, ver "IP del cliente") |
 
@@ -173,7 +172,8 @@ La API, por su parte, añade a **todas** sus respuestas `X-Content-Type-Options:
    - **DMARC** (TXT en `_dmarc.avizum.example.org`): empieza con `v=DMARC1; p=none; rua=mailto:dmarc@avizum.example.org` para observar; endurece a `quarantine` cuando los informes salgan limpios.
 3. Pulsa **Verify** en Resend (puede tardar de minutos a horas).
 4. Crea una API key con permiso de envío solamente. En Cloud Shell: `read -rsp 'Resend: ' K; printf '%s' "$K" | gcloud secrets create avizum-resend-key --data-file=-; unset K` y da acceso con `gcloud secrets add-iam-policy-binding avizum-resend-key --member serviceAccount:avizum-run@PROYECTO.iam.gserviceaccount.com --role roles/secretmanager.secretAccessor`. Pon la variable de GitHub `MAIL_ENABLED=true` y vuelve a desplegar.
-5. Registra una cuenta de prueba: debe llegar el correo de verificación. Solo entonces pon `REQUIRE_VERIFIED_EMAIL=true`.
+5. Registra una cuenta de prueba: debe llegar un código de 6 dígitos y la cuenta se crea al escribirlo. **Sin Resend
+   nadie puede registrarse con correo** (la API responde 503); Google no depende de él.
 
 ## 6. Primer administrador
 
@@ -246,7 +246,7 @@ El volcado trae los `CREATE EXTENSION` de `vector`, `pg_trgm` y `unaccent`. Para
 
 - [ ] `GET /api/v1/health` y `/api/v1/health/ready` responden 200.
 - [ ] Registro de una cuenta nueva (con casilla de términos).
-- [ ] Llega el correo de verificación; el enlace verifica la cuenta.
+- [ ] Llega el código de 6 dígitos; un código equivocado se rechaza y el correcto crea la cuenta.
 - [ ] Inicio de sesión con correo y contraseña.
 - [ ] Inicio de sesión con Google, con la casilla de términos marcada (y sin marcar: debe pedirla).
 - [ ] Chat: una pregunta de tránsito responde en streaming, con citas.
@@ -272,7 +272,7 @@ El volcado trae los `CREATE EXTENSION` de `vector`, `pg_trgm` y `unaccent`. Para
 - [ ] **Hoja de revisión de sanciones** (`data/sanctions/review/`): la revisión humana debe estar hecha y aplicada (`scripts.sanctions apply`) antes de que el asistente dé montos de multas con aire de autoridad.
 - [ ] `GLOBAL_DAILY_COST_USD_LIMIT` con un valor y un límite de gasto/alerta en el panel de OpenAI.
 - [ ] CSP en modo obligatorio (o decisión consciente de dejarla en Report-Only), respaldo restaurado al menos una vez, prueba de humo completa.
-- [ ] `REQUIRE_VERIFIED_EMAIL=true` con Resend funcionando.
+- [ ] Registro con código y restablecimiento de contraseña probados con Resend.
 - [ ] Prueba de carga ligera del chat (varias preguntas simultáneas) para confirmar que el único worker aguanta.
 
 ## Notas para otros proveedores

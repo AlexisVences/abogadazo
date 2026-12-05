@@ -41,6 +41,27 @@ const loginWithGoogle = async (credential, acceptedTerms = false) => {
   }
 };
 
+// Segundo paso del registro: crea la cuenta e inicia sesión.
+const confirmRegistration = async (registrationId, code) => {
+  try {
+    const response = await axios.post(`${API_URL}/auth/register/confirm`, { registration_id: registrationId, code });
+    storeSession(response.data);
+    return response.data;
+  } catch (error) {
+    const status = error.response?.status;
+    const detail = error.response?.data?.detail;
+    const failure = new Error(
+      status === 429
+        ? 'Demasiados intentos. Espera unos minutos e inténtalo de nuevo.'
+        : extractErrorMessage(error.response?.data, 'No pudimos confirmar el código. Revisa tu conexión e intenta de nuevo.')
+    );
+    failure.status = status;
+    failure.code = detail?.code;
+    failure.attemptsLeft = detail?.attempts_left;
+    throw failure;
+  }
+};
+
 const logout = () => {
   localStorage.removeItem('token');
   localStorage.removeItem('user');
@@ -53,6 +74,7 @@ const getCurrentUser = () => {
 export default {
   login,
   loginWithGoogle,
+  confirmRegistration,
   logout,
   getCurrentUser
 };

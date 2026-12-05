@@ -1,4 +1,5 @@
 from app.core.rate_limit import SlidingWindowLimiter
+from tests.accounts_helpers import create_account
 
 
 def test_window_slides_and_reports_the_wait():
@@ -40,9 +41,9 @@ def test_register_is_limited_per_address(client):
     http, _ = client
     codes = [
         http.post("/api/v1/auth/register", json={"first_name": "A", "last_name": "B", "email": f"u{i}@example.com", "password": "Contrase#a-1234", "accepted_terms": True}).status_code
-        for i in range(6)
+        for i in range(11)
     ]
-    assert codes[5] == 429
+    assert codes[10] == 429
 
 
 def test_forwarded_header_is_ignored_unless_proxy_is_trusted(client, monkeypatch):
@@ -124,8 +125,7 @@ def test_client_ip_falls_back_to_the_socket_when_the_chain_is_shorter_than_confi
 
 def test_user_data_responses_are_not_cacheable_and_not_sniffable(client):
     http, _ = client
-    http.post("/api/v1/auth/register", json={"first_name": "Ana", "last_name": "L", "email": "ana@example.com",
-                                             "password": "a secure password", "accepted_terms": True})
+    create_account(http)
     token = http.post("/api/v1/auth/login", json={"email": "ana@example.com", "password": "a secure password"}).json()["access_token"]
     auth = {"Authorization": f"Bearer {token}"}
     for response in (

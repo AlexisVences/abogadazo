@@ -49,6 +49,13 @@ class ConsoleMailer:
         logger.info("MAIL (console) to=%s subject=%s\n%s", to, subject, text)
 
 
+class DisabledMailer:
+    """Production without RESEND_API_KEY: refuse. The console fallback would write codes and reset links to the logs."""
+
+    def send(self, to: str, subject: str, html: str, text: str, idempotency_key: str) -> None:
+        raise MailDeliveryError("e-mail is not configured (RESEND_API_KEY is missing)")
+
+
 @dataclass
 class SentMessage:
     to: str
@@ -72,6 +79,8 @@ def build_mailer(settings: Settings) -> Mailer:
     key = settings.resend_api_key.get_secret_value() if settings.resend_api_key else ""
     if key:
         return ResendMailer(key, settings.mail_from)
+    if settings.environment == "production":
+        return DisabledMailer()
     return ConsoleMailer()
 
 
@@ -104,14 +113,17 @@ def _wrap(paragraphs: list[str], link: str | None, button: str | None) -> tuple[
     return "\n\n".join(text_parts), "".join(html_parts)
 
 
-def verification_message(base_url: str, token: str, first_name: str) -> tuple[str, str, str]:
-    link = f"{base_url.rstrip('/')}/verificar-correo?token={token}"
-    text, html = _wrap(
-        [f"Hola {first_name},", "Confirma tu correo para terminar de configurar tu cuenta. El enlace vence en 24 horas.",
-         "Si no creaste una cuenta en Avizum, ignora este mensaje."],
-        link, "Confirmar mi correo",
-    )
-    return "Confirma tu correo en Avizum", html, text
+def registration_code_message(first_name: str, code: str, minutes: int) -> tuple[str, str, str]:
+    paragraphs = [
+        f"Hola {first_name},",
+        "Escribe este código en Avizum para crear tu cuenta:",
+        code,
+        f"Vence en {minutes} minutos. No lo compartas con nadie.",
+        "Si no intentaste crear una cuenta, ignora este mensaje: no se creará nada.",
+    ]
+    text, html = _wrap(paragraphs, None, None)
+    html = html.replace(f"<p>{code}</p>", f'<p style="font-size:28px;letter-spacing:6px;font-weight:bold">{code}</p>')
+    return "Tu código para crear tu cuenta en Avizum", html, text
 
 
 def reset_message(base_url: str, token: str, first_name: str) -> tuple[str, str, str]:
