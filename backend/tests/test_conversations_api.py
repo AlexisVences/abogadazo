@@ -4,10 +4,11 @@ from decimal import Decimal
 from sqlalchemy import select
 
 from app.models.domain import ChatUsage, Conversation, Message, MessageFeedback, MessageRole, MessageStatus, UsageStatus, User
+from tests.accounts_helpers import create_account
 
 
 def signup(http, email: str) -> dict:
-    http.post("/api/v1/auth/register", json={"first_name": "Ana", "last_name": "López", "email": email, "password": "a secure password", "accepted_terms": True})
+    create_account(http, email)
     token = http.post("/api/v1/auth/login", json={"email": email, "password": "a secure password"}).json()["access_token"]
     return {"Authorization": f"Bearer {token}"}
 
@@ -458,42 +459,3 @@ def test_the_daily_message_limit_also_sends_retry_after(client, monkeypatch):
     budget_settings(monkeypatch, chat_daily_message_limit=0)
     response = post(http, ana, seed_conversation(factory, "ana@example.com"))
     assert response.status_code == 429 and int(response.headers["Retry-After"]) >= 1
-
-
-def _unverified_user_chat(http, factory, monkeypatch, required: bool, verify: bool = False):
-    ana = signup(http, "ana@example.com")
-    install_runtime(http, AIMessage(content="ok"))
-    budget_settings(monkeypatch, require_verified_email=required)
-    if verify:
-        with factory() as db:
-            user = db.scalar(select(User).where(User.email == "ana@example.com"))
-            user.email_verified_at = datetime.now(timezone.utc)
-            db.commit()
-    conversation_id = seed_conversation(factory, "ana@example.com")
-    return ana, conversation_id
-
-
-def test_verification_off_lets_an_unverified_user_chat(client, monkeypatch):
-    http, factory = client
-    ana, conversation_id = _unverified_user_chat(http, factory, monkeypatch, required=False)
-    assert post(http, ana, conversation_id).status_code == 201
-
-
-def test_verification_on_blocks_an_unverified_user_before_anything_runs(client, monkeypatch):
-    http, factory = client
-    ana, conversation_id = _unverified_user_chat(http, factory, monkeypatch, required=True)
-    response = post(http, ana, conversation_id)
-    assert response.status_code == 403 and response.json()["detail"] == "Verifica tu correo para continuar"
-    assert count_messages(factory) == 0
-    streamed = http.post(
-        f"/api/v1/conversations/{conversation_id}/messages", headers={**ana, "Accept": "text/event-stream"},
-        json={"content": "hola"},
-    )
-    assert streamed.status_code == 403
-    assert http.get("/api/v1/conversations", headers=ana).status_code == 200  # read-only routes stay open
-
-
-def test_verification_on_lets_a_verified_user_chat(client, monkeypatch):
-    http, factory = client
-    ana, conversation_id = _unverified_user_chat(http, factory, monkeypatch, required=True, verify=True)
-    assert post(http, ana, conversation_id).status_code == 201

@@ -59,8 +59,13 @@ so it holds across workers and restarts. The daily message limit (`CHAT_DAILY_ME
 counts the same rows. `DAILY_USER_COST_USD_LIMIT` (default 0.25, roughly 50 normal questions) caps each account,
 administrators included; `GLOBAL_DAILY_COST_USD_LIMIT` (default 0 = off) is a circuit breaker over all users. When a
 limit is reached the API answers `429` with a Spanish message and `Retry-After`, stores nothing, creates no ledger row
-and does not call the model. Set a cost limit to 0 to disable it. `REQUIRE_VERIFIED_EMAIL=true` makes the
-message-sending endpoints answer `403` until the e-mail is verified.
+and does not call the model. Set a cost limit to 0 to disable it.
+
+**Sign-up.** A password account exists only after the six-digit code mailed to the address is confirmed
+(`app/services/registration.py`): 15 minutes, 5 attempts, resend after 60 s, at most 5 codes per address per hour and
+80 per day in total, all counted in `pending_registrations` (the in-memory limiter forgets when the service scales to
+zero). Rows older than 24 h are deleted on the next sign-up. In production without `RESEND_API_KEY` sign-up answers
+503 and nothing is written to the logs. The account e-mail cannot be changed.
 
 - **Deleting conversations does not reset any limit.** The ledger has no foreign key to conversations or messages;
   its rows only disappear when the user's account is deleted.

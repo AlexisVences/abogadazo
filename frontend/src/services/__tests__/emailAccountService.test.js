@@ -1,4 +1,4 @@
-import { verifyEmail, resendVerification, forgotPassword, resetPassword } from '../emailAccountService';
+import { resendRegistrationCode, forgotPassword, resetPassword } from '../emailAccountService';
 
 const respuesta = (status, body) => ({
   ok: status >= 200 && status < 300,
@@ -15,37 +15,20 @@ beforeEach(() => {
 });
 afterEach(() => localStorage.clear());
 
-test('verifyEmail posts the token', async () => {
-  fetch.mockResolvedValue(respuesta(200, {}));
-  await verifyEmail('abc');
+test('resendRegistrationCode posts the registration id without auth header', async () => {
+  fetch.mockResolvedValue(respuesta(202, {}));
+  await resendRegistrationCode('reg-1');
   const [url, init] = fetch.mock.calls[0];
-  expect(url).toMatch(/\/auth\/verify-email$/);
-  expect(init.method).toBe('POST');
-  expect(JSON.parse(init.body)).toEqual({ token: 'abc' });
+  expect(url).toMatch(/\/auth\/register\/resend$/);
+  expect(JSON.parse(init.body)).toEqual({ registration_id: 'reg-1' });
+  expect(init.headers.Authorization).toBeUndefined();
 });
 
-test('verifyEmail surfaces the server detail and status', async () => {
-  fetch.mockResolvedValue(respuesta(400, { detail: 'Enlace vencido' }));
-  await expect(verifyEmail('abc')).rejects.toMatchObject({ message: 'Enlace vencido', status: 400 });
-});
-
-test('verifyEmail uses a Spanish fallback when there is no body', async () => {
-  fetch.mockResolvedValue(respuesta(500));
-  await expect(verifyEmail('abc')).rejects.toThrow('El enlace no es válido o ya expiró.');
-});
-
-test('resendVerification sends the bearer token and no body', async () => {
-  fetch.mockResolvedValue(respuesta(202));
-  await resendVerification();
-  const [url, init] = fetch.mock.calls[0];
-  expect(url).toMatch(/\/auth\/resend-verification$/);
-  expect(init.headers.Authorization).toBe('Bearer tok');
-  expect(init.body).toBeUndefined();
-});
-
-test('resendVerification reports 429 with a clear message', async () => {
+test('resendRegistrationCode keeps the server code and reports 429 clearly', async () => {
+  fetch.mockResolvedValue(respuesta(400, { detail: { code: 'code_expired', message: 'Venció' } }));
+  await expect(resendRegistrationCode('r')).rejects.toMatchObject({ message: 'Venció', code: 'code_expired', status: 400 });
   fetch.mockResolvedValue(respuesta(429, { detail: 'Too many' }));
-  await expect(resendVerification()).rejects.toMatchObject({ status: 429, message: expect.stringMatching(/Demasiados intentos/) });
+  await expect(resendRegistrationCode('r')).rejects.toMatchObject({ status: 429, message: expect.stringMatching(/Demasiados intentos/) });
 });
 
 test('forgotPassword posts the email without auth header', async () => {

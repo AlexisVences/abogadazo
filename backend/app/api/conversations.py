@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response,
 from fastapi.responses import StreamingResponse
 from sqlalchemy import select
 
-from app.api.deps import CurrentUser, DbSession, VerifiedUser
+from app.api.deps import CurrentUser, DbSession
 from app.core.config import get_settings
 from app.db.session import get_session_factory
 from app.models.domain import Conversation, Message, MessageFeedback, MessageRole
@@ -153,7 +153,7 @@ def _public(message: Message) -> MessagePublic:
 
 @router.post("/conversations/{conversation_id}/messages", status_code=status.HTTP_201_CREATED, response_model=None)
 def post_message(
-    conversation_id: int, payload: SendMessageRequest, request: Request, user: VerifiedUser, db: DbSession,
+    conversation_id: int, payload: SendMessageRequest, request: Request, user: CurrentUser, db: DbSession,
     runtime: Annotated[ChatRuntime, Depends(get_chat_runtime)], session_factory=Depends(get_session_factory),
 ):
     """JSON by default; with `Accept: text/event-stream` the answer arrives as Server-Sent Events.

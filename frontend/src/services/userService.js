@@ -6,13 +6,18 @@ export const createUser = async (userData) => {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ first_name: userData.nombre, last_name: userData.apellido, email: userData.email, password: userData.password, accepted_terms: userData.acceptedTerms === true }),
   });
-  const data = await response.json();
+  const data = await response.json().catch(() => null);
 
   if (!response.ok) {
-    throw new Error(extractErrorMessage(data, 'Error al crear el usuario'));
+    const message = response.status === 409 ? 'Ese correo ya tiene una cuenta. Inicia sesión.'
+      : response.status === 429 ? 'Demasiados intentos. Espera unos minutos e inténtalo de nuevo.'
+        : extractErrorMessage(data, 'Error al crear el usuario');
+    const error = new Error(message);
+    error.status = response.status;
+    throw error;
   }
 
-  return data;
+  return data; // { registration_id, email, ... }: la cuenta aún no existe
 };
 
 export const getUser = async (userId) => {
@@ -21,9 +26,8 @@ export const getUser = async (userId) => {
 };
 
 export const updateUser = async (viejoUsuario, userData) => {
-  // Only send what changed: email and current_password are optional on the API.
+  // Only send what changed. The account e-mail cannot be changed.
   const body = { first_name: userData.nombre, last_name: userData.apellido };
-  if (userData.email) body.email = userData.email;
   if (userData.password) body.password = userData.password;
   if (userData.currentPassword) body.current_password = userData.currentPassword;
 

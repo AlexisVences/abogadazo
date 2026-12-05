@@ -241,10 +241,17 @@ El correo es lo que permite verificar cuentas y recuperar contraseñas. Sin esto
   ```
 
   En GitHub crea la variable `MAIL_ENABLED` = `true` y corre *Deploy backend → Run workflow*.
-- [ ] **8.7 Prueba real:** regístrate en `https://avizum.com.co` con un correo tuyo. Debe llegar el correo de
-  verificación (revisa spam). Si llega y el enlace verifica la cuenta, pasa al siguiente paso.
-- [ ] **8.8 Activar el candado:** variable de GitHub `REQUIRE_VERIFIED_EMAIL` = `true` y vuelve a desplegar. Desde ahora nadie usa el chat sin
-  verificar su correo (esto frena cuentas falsas que gastarían tu cuota de OpenAI).
+- [ ] **8.7 Prueba real:** regístrate en `https://avizum.com.co` con un correo tuyo. Debe llegar un código de 6 dígitos
+  (revisa spam). La cuenta se crea **solo** al escribirlo; prueba también un código equivocado y "Reenviar código".
+- [ ] **8.8 Restablecer contraseña:** usa "¿Olvidaste tu contraseña?" y confirma que el enlace llega y funciona.
+- [ ] **8.9 Borrar las cuentas de antes** (creadas sin confirmar), desde tu computadora:
+
+  ```bash
+  cd backend
+  read -rsp "DATABASE_URL: " DATABASE_URL; echo; export DATABASE_URL
+  uv run python -m scripts.purge_unverified
+  unset DATABASE_URL
+  ```
 
 ---
 

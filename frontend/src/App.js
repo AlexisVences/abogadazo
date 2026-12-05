@@ -6,7 +6,6 @@ import Terminos from "./pages/Terminos"
 import AcercaDe from "./pages/AcercaDe";
 import Contacto from "./pages/Contacto";
 import Login from "./pages/Login"
-import VerificarCorreo from "./pages/VerificarCorreo";
 import OlvideContrasena from "./pages/OlvideContrasena";
 import RestablecerContrasena from "./pages/RestablecerContrasena";
 import Signin from "./pages/Singin"
@@ -39,7 +38,7 @@ function App() {
             <Route path="/Acerca-de" element={<AcercaDe/>} />            
             <Route path="/Contacto" element={<Contacto/>} />
             <Route path="/Login" element={<Login/>} />      
-            <Route path="/verificar-correo" element={<VerificarCorreo />} />
+            <Route path="/verificar-correo" element={<Navigate to="/Login" replace />} />
             <Route path="/olvide-contrasena" element={<OlvideContrasena />} />
             <Route path="/restablecer-contrasena" element={<RestablecerContrasena />} />
             <Route path="/Sing-in" element={<Signin/>} />

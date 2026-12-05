@@ -1,10 +1,9 @@
 import React from 'react';
 import '@testing-library/jest-dom';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import VerificarCorreo from '../VerificarCorreo';
 import OlvideContrasena from '../OlvideContrasena';
 import RestablecerContrasena from '../RestablecerContrasena';
-import { verifyEmail, resendVerification, forgotPassword, resetPassword } from '../../services/emailAccountService';
+import { forgotPassword, resetPassword } from '../../services/emailAccountService';
 
 let mockParams = new URLSearchParams();
 jest.mock('react-router-dom', () => ({
@@ -26,71 +25,6 @@ beforeEach(() => {
   jest.clearAllMocks();
   localStorage.clear();
   mockParams = new URLSearchParams();
-});
-
-describe('VerificarCorreo', () => {
-  test('without a token shows an error and never calls the API', () => {
-    render(<VerificarCorreo />);
-    expect(screen.getByRole('alert')).toHaveTextContent(/falta el código/i);
-    expect(verifyEmail).not.toHaveBeenCalled();
-  });
-
-  test('verifies once on mount, shows loading then success with a login link when logged out', async () => {
-    mockParams = new URLSearchParams('token=abc');
-    const d = deferred();
-    verifyEmail.mockReturnValue(d.promise);
-    render(<VerificarCorreo />);
-    expect(screen.getByText(/Verificando tu correo/)).toBeInTheDocument();
-    d.resolve({});
-    expect(await screen.findByText('Tu correo quedó verificado.')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Iniciar sesión' })).toHaveAttribute('href', '/Login');
-    expect(verifyEmail).toHaveBeenCalledTimes(1);
-    expect(verifyEmail).toHaveBeenCalledWith('abc');
-  });
-
-  test('success when logged in links to the app and updates the stored flag', async () => {
-    mockParams = new URLSearchParams('token=abc');
-    localStorage.setItem('token', 't');
-    localStorage.setItem('user', JSON.stringify({ id: 1, emailVerificado: false }));
-    verifyEmail.mockResolvedValue({});
-    render(<VerificarCorreo />);
-    expect(await screen.findByRole('link', { name: 'Ir a la aplicación' })).toHaveAttribute('href', '/Bienvenida');
-    expect(JSON.parse(localStorage.getItem('user')).emailVerificado).toBe(true);
-  });
-
-  test('a bad token shows the error; logged out offers login instead of a resend', async () => {
-    mockParams = new URLSearchParams('token=abc');
-    verifyEmail.mockRejectedValue(fallo('Enlace vencido', 400));
-    render(<VerificarCorreo />);
-    expect(await screen.findByRole('alert')).toHaveTextContent('Enlace vencido');
-    expect(screen.queryByRole('button', { name: /nuevo enlace/i })).not.toBeInTheDocument();
-  });
-
-  test('a bad token while logged in lets the user request a new link', async () => {
-    mockParams = new URLSearchParams('token=abc');
-    localStorage.setItem('token', 't');
-    verifyEmail.mockRejectedValue(fallo('Enlace vencido', 400));
-    const d = deferred();
-    resendVerification.mockReturnValue(d.promise);
-    render(<VerificarCorreo />);
-    const boton = await screen.findByRole('button', { name: 'Solicitar un nuevo enlace' });
-    fireEvent.click(boton);
-    expect(screen.getByRole('button', { name: 'Enviando...' })).toBeDisabled();
-    d.resolve();
-    expect(await screen.findByText(/Te enviamos un nuevo enlace/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Solicitar un nuevo enlace' })).toBeDisabled();
-  });
-
-  test('a failed resend shows its error', async () => {
-    mockParams = new URLSearchParams('token=abc');
-    localStorage.setItem('token', 't');
-    verifyEmail.mockRejectedValue(fallo('Enlace vencido', 400));
-    resendVerification.mockRejectedValue(fallo('Demasiados intentos', 429));
-    render(<VerificarCorreo />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Solicitar un nuevo enlace' }));
-    await waitFor(() => expect(screen.getAllByRole('alert')).toHaveLength(2));
-    expect(screen.getByText('Demasiados intentos')).toBeInTheDocument();
-  });
 });
 
 describe('OlvideContrasena', () => {

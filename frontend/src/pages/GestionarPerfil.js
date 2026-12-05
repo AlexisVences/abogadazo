@@ -7,7 +7,6 @@ import Button from "../components/ui/Button";
 import Input from "../components/ui/Input";
 import { updateUser } from "../services/userService";
 import authService from "../services/authService";
-import { resendVerification } from "../services/emailAccountService";
 
 const Perfil = () => {
     const storedUser = authService.getCurrentUser();
@@ -16,33 +15,11 @@ const Perfil = () => {
     const [userData, setUserData] = useState({ nombre: "", apellido: "", correo: "" });
     const [editando, setEditando] = useState({ nombre: false, apellido: false });
     const [inputs, setInputs] = useState({ nombre: "", apellido: "" });
-    const [editandoCorreo, setEditandoCorreo] = useState(false);
-    const [correoInput, setCorreoInput] = useState("");
     const [passwordNueva, setPasswordNueva] = useState("");
     const [passwordActual, setPasswordActual] = useState("");
     const [tienePassword, setTienePassword] = useState(storedUser?.tienePassword !== false);
     const [error, setError] = useState(null);
     const [successMessage, setSuccessMessage] = useState(null);
-    // A missing flag (old sessions) counts as verified.
-    const noVerificado = storedUser?.emailVerificado === false || storedUser?.email_verified === false;
-    const [reenvio, setReenvio] = useState({ enviando: false, ok: false, error: null });
-
-    const reenviarVerificacion = async () => {
-        setReenvio({ enviando: true, ok: false, error: null });
-        try {
-            await resendVerification();
-            setReenvio({ enviando: false, ok: true, error: null });
-        } catch (err) {
-            setReenvio({
-                enviando: false,
-                ok: false,
-                error: err.status === 429
-                    ? "Ya enviamos un correo hace poco. Espera unos minutos antes de pedir otro."
-                    : err.message || "No pudimos reenviar el correo. Intenta de nuevo.",
-            });
-        }
-    };
-
     // El aviso de éxito se oculta solo; el temporizador se cancela al salir de la página.
     const successTimerRef = useRef(null);
     useEffect(() => () => clearTimeout(successTimerRef.current), []);
@@ -56,7 +33,6 @@ const Perfil = () => {
                 correo: user.correo || "",
             });
             setInputs({ nombre: user.nombre || "", apellido: user.apellido || "" });
-            setCorreoInput(user.correo || "");
         }
     }, []);
 
@@ -68,30 +44,17 @@ const Perfil = () => {
         setEditando({ ...editando, [campo]: !editando[campo] });
     };
 
-    const correoCambia =
-        correoInput.trim().toLowerCase() !== userData.correo.trim().toLowerCase();
     const passwordCambia = passwordNueva !== "";
-    // Google-only accounts have no current password: setting a first one needs
-    // no confirmation, and changing the email is blocked until they have one.
-    const requierePasswordActual = tienePassword && (correoCambia || passwordCambia);
+    // Google-only accounts have no current password: setting a first one needs no confirmation.
+    const requierePasswordActual = tienePassword && passwordCambia;
 
     const mensajeDeError = (err) => {
-        if (err.status === 403) {
-            if (/set a password/i.test(err.message)) {
-                return "Primero crea una contraseña para tu cuenta y después podrás cambiar tu correo";
-            }
-            return "La contraseña actual no es correcta";
-        }
-        if (err.status === 409) return "Ese correo ya está registrado";
+        if (err.status === 403) return "La contraseña actual no es correcta";
         return err.message || "Error al guardar los cambios";
     };
 
     const guardarCambios = async () => {
         setError(null);
-        if (!tienePassword && correoCambia) {
-            setError("Primero crea una contraseña para tu cuenta y después podrás cambiar tu correo");
-            return;
-        }
         if (requierePasswordActual && !passwordActual) {
             setError("Ingresa tu contraseña actual para continuar");
             return;
@@ -107,7 +70,6 @@ const Perfil = () => {
                 apellido: inputs.apellido,
                 rol: storedUser.rol,
             };
-            if (correoCambia) updatedData.email = correoInput.trim();
             if (passwordCambia) updatedData.password = passwordNueva;
             if (requierePasswordActual) updatedData.currentPassword = passwordActual;
             const response = await updateUser(storedUser.correo, updatedData);
@@ -116,8 +78,7 @@ const Perfil = () => {
                 throw new Error("No se recibió respuesta del servidor");
             }
 
-            const correoFinal = correoCambia ? correoInput.trim() : userData.correo;
-            setUserData({ ...userData, nombre: inputs.nombre, apellido: inputs.apellido, correo: correoFinal });
+            setUserData({ ...userData, nombre: inputs.nombre, apellido: inputs.apellido });
             const ahoraTienePassword = tienePassword || passwordCambia;
             localStorage.setItem(
                 "user",
@@ -125,14 +86,11 @@ const Perfil = () => {
                     ...storedUser,
                     nombre: inputs.nombre,
                     apellido: inputs.apellido,
-                    correo: correoFinal,
                     tienePassword: ahoraTienePassword,
                 })
             );
             setTienePassword(ahoraTienePassword);
             setEditando({ nombre: false, apellido: false });
-            setEditandoCorreo(false);
-            setCorreoInput(correoFinal);
             setPasswordNueva("");
             setPasswordActual("");
             setSuccessMessage("Cambios guardados correctamente");
@@ -147,7 +105,6 @@ const Perfil = () => {
     const cambiosPendientes =
         inputs.nombre !== userData.nombre ||
         inputs.apellido !== userData.apellido ||
-        correoCambia ||
         passwordCambia;
 
     const campoEditable = (campo, etiqueta) => (
@@ -207,30 +164,6 @@ const Perfil = () => {
                             </div>
                         )}
 
-                        {storedUser && noVerificado && (
-                            <div className="tw-mb-4 tw-bg-gris tw-border tw-border-rule tw-rounded tw-px-4 tw-py-3 tw-text-sm tw-text-ink">
-                                <div className="tw-flex tw-items-center tw-justify-between tw-gap-3">
-                                    <span>Tu correo aún no está verificado</span>
-                                    <Button
-                                        variant="outline"
-                                        size="sm"
-                                        onClick={reenviarVerificacion}
-                                        disabled={reenvio.enviando || reenvio.ok}
-                                    >
-                                        {reenvio.enviando ? "Enviando..." : "Reenviar correo"}
-                                    </Button>
-                                </div>
-                                {reenvio.ok && (
-                                    <p role="status" className="tw-text-verde tw-font-semibold tw-m-0 tw-mt-2">
-                                        Te enviamos un correo de verificación. Revisa tu bandeja.
-                                    </p>
-                                )}
-                                {reenvio.error && (
-                                    <p role="alert" className="tw-text-danger tw-m-0 tw-mt-2">{reenvio.error}</p>
-                                )}
-                            </div>
-                        )}
-
                         {storedUser ? (
                             <div className="tw-bg-paper-raised tw-border tw-border-rule tw-rounded-lg tw-shadow-sm tw-p-6">
                                 <div className="tw-pb-5 tw-mb-5 tw-border-b tw-border-rule">
@@ -243,28 +176,11 @@ const Perfil = () => {
                                 <div className="tw-flex tw-flex-col tw-gap-4">
                                     {campoEditable("nombre", "Nombre")}
                                     {campoEditable("apellido", "Apellido")}
-                                    <div className="tw-flex tw-items-end tw-gap-2.5">
-                                        <Input
-                                            label="Correo electrónico"
-                                            type="email"
-                                            value={correoInput}
-                                            onChange={(e) => setCorreoInput(e.target.value)}
-                                            disabled={!editandoCorreo}
-                                            className="tw-flex-1 tw-min-w-0"
-                                        />
-                                        <button
-                                            type="button"
-                                            aria-label="Editar correo"
-                                            aria-pressed={editandoCorreo}
-                                            onClick={() => setEditandoCorreo(!editandoCorreo)}
-                                            className={`tw-shrink-0 tw-inline-flex tw-h-[42px] tw-w-[42px] tw-items-center tw-justify-center tw-rounded tw-border tw-transition-colors ${
-                                                editandoCorreo
-                                                    ? "tw-border-azul tw-bg-azul/5 tw-text-azul"
-                                                    : "tw-border-rule tw-bg-paper-raised tw-text-ink-soft hover:tw-border-ink/40 hover:tw-text-ink"
-                                            }`}
-                                        >
-                                            <FiEdit2 aria-hidden="true" />
-                                        </button>
+                                    <div>
+                                        <Input label="Correo electrónico" type="email" value={userData.correo} disabled readOnly />
+                                        <p className="tw-text-xs tw-text-ink-soft tw-m-0 tw-mt-1">
+                                            El correo de la cuenta no se puede cambiar.
+                                        </p>
                                     </div>
                                     <Input
                                         label="Nueva contraseña"

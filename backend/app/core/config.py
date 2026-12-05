@@ -27,7 +27,6 @@ class Settings(BaseSettings):
     frontend_url: str = "http://localhost:3000"  # base of the links in e-mails (no trailing slash)
     resend_api_key: SecretStr | None = None  # unset: mails are only logged (ConsoleMailer)
     mail_from: str = "Avizum <no-reply@example.com>"
-    require_verified_email: bool = False  # when true, endpoints using `verified_user` answer 403 until verified
     log_level: str = "INFO"
     log_format: str = "auto"  # "json", "text" or "auto" (json in production, text otherwise)
     sentry_dsn: SecretStr | None = None  # unset: error tracking is off and nothing leaves the server

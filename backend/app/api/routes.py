@@ -1,21 +1,21 @@
 from typing import Annotated
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Response, status
-from datetime import datetime, timezone
 
 from sqlalchemy import func, select
 
 from app.api.admin import router as admin_router
 from app.api.conversations import router as conversations_router
 from app.api.deps import CurrentUser, DbSession, OptionalUser
-from app.core.config import TERMS_VERSION, get_settings
+from app.core.config import get_settings
 from app.core.rate_limit import limiter, rate_limit, too_many
-from app.core.security import create_access_token, hash_password, verify_password
+from app.core.security import create_access_token, verify_password
 from app.models.domain import AgentLookup, User
 from app.services.email_tokens import hash_token
 from app.services.mailer import Mailer, get_mailer
-from app.schemas.api import (AgentPublic, AgentSearchResponse, ForgotPasswordRequest, MessageResponse, ResetPasswordRequest, VerifyEmailRequest, OfficialSourcePublic, GoogleLoginRequest, LoginRequest, ProfileUpdate, RegisterRequest, TokenResponse, UserPublic)
-from app.services.accounts import CurrentPasswordRequired, EmailTaken, apply_profile_update, queue_password_reset_email, queue_verification_email, reset_password, verify_email
+from app.schemas.api import (AgentPublic, AgentSearchResponse, ForgotPasswordRequest, MessageResponse, ResetPasswordRequest, ConfirmRegistrationRequest, RegistrationStarted, ResendCodeRequest, OfficialSourcePublic, GoogleLoginRequest, LoginRequest, ProfileUpdate, RegisterRequest, TokenResponse, UserPublic)
+from app.services import registration
+from app.services.accounts import CurrentPasswordRequired, apply_profile_update, queue_password_reset_email, reset_password
 from app.services.agents_registry import EmptyAgentQuery, search_agents
 from app.services.google_auth import InvalidGoogleToken, TermsRequired, sign_in_with_google, verify_google_credential
 
@@ -32,19 +32,70 @@ def health() -> dict[str, str]:
 
 
 
-@router.post("/auth/register", response_model=UserPublic, status_code=status.HTTP_201_CREATED,
-             dependencies=[Depends(rate_limit("register", 5, 3600))])
-def register(payload: RegisterRequest, db: DbSession, background: BackgroundTasks, mailer: MailerDep) -> User:
-    exists = db.scalar(select(User.id).where(func.lower(User.email) == str(payload.email)))
-    if exists:
-        raise HTTPException(status_code=409, detail="Email is already registered")
-    user = User(first_name=payload.first_name, last_name=payload.last_name, email=str(payload.email), password_hash=hash_password(payload.password),
-                terms_accepted_at=datetime.now(timezone.utc), terms_version=TERMS_VERSION)
-    db.add(user)
-    db.commit()
-    db.refresh(user)
-    queue_verification_email(db, user, background, mailer)
-    return user
+def _code_error(code: str, message: str, **extra) -> HTTPException:
+    return HTTPException(status.HTTP_400_BAD_REQUEST, {"code": code, "message": message, **extra})
+
+
+_EXPIRED = ("code_expired", "El código venció o el registro ya no existe. Vuelve a registrarte.")
+_MAIL_DOWN = "No pudimos enviar el correo. Intenta de nuevo en unos minutos."
+_EMAIL_TAKEN = "Email is already registered"
+
+
+def _started(registration_id: str, email: str) -> RegistrationStarted:
+    return RegistrationStarted(
+        registration_id=registration_id, email=email,
+        expires_in_seconds=int(registration.CODE_LIFETIME.total_seconds()),
+        resend_after_seconds=int(registration.RESEND_COOLDOWN.total_seconds()),
+    )
+
+
+@router.post("/auth/register", response_model=RegistrationStarted, status_code=status.HTTP_202_ACCEPTED,
+             dependencies=[Depends(rate_limit("register", 10, 3600))])
+def register(payload: RegisterRequest, db: DbSession, mailer: MailerDep) -> RegistrationStarted:
+    """Step 1: mails a code. No account exists until step 2."""
+    try:
+        registration_id = registration.start(
+            db, mailer, first_name=payload.first_name, last_name=payload.last_name, email=str(payload.email),
+            password=payload.password,
+        )
+    except registration.EmailAlreadyRegistered:
+        raise HTTPException(status.HTTP_409_CONFLICT, _EMAIL_TAKEN)
+    except registration.TooManyCodes as exc:
+        raise too_many(exc.retry_after)
+    except registration.MailUnavailable:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, _MAIL_DOWN)
+    return _started(registration_id, str(payload.email))
+
+
+@router.post("/auth/register/resend", response_model=MessageResponse, status_code=status.HTTP_202_ACCEPTED,
+             dependencies=[Depends(rate_limit("register-resend", 10, 3600))])
+def resend_registration_code(payload: ResendCodeRequest, db: DbSession, mailer: MailerDep) -> MessageResponse:
+    try:
+        registration.resend(db, mailer, payload.registration_id)
+    except registration.CodeExpired:
+        raise _code_error(*_EXPIRED)
+    except registration.TooManyCodes as exc:
+        raise too_many(exc.retry_after)
+    except registration.MailUnavailable:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, _MAIL_DOWN)
+    return MessageResponse(detail="Te enviamos un código nuevo")
+
+
+@router.post("/auth/register/confirm", response_model=TokenResponse, status_code=status.HTTP_201_CREATED,
+             dependencies=[Depends(rate_limit("register-confirm", 30, 900))])
+def confirm_registration(payload: ConfirmRegistrationRequest, db: DbSession) -> TokenResponse:
+    """Step 2: the right code creates the account and signs it in."""
+    try:
+        user = registration.confirm(db, payload.registration_id, payload.code)
+    except registration.CodeExpired:
+        raise _code_error(*_EXPIRED)
+    except registration.CodeExhausted:
+        raise _code_error("code_exhausted", "Demasiados intentos. Pide un código nuevo.")
+    except registration.WrongCode as exc:
+        raise _code_error("wrong_code", "El código no es correcto.", attempts_left=exc.attempts_left)
+    except registration.EmailAlreadyRegistered:
+        raise HTTPException(status.HTTP_409_CONFLICT, _EMAIL_TAKEN)
+    return TokenResponse(access_token=create_access_token(str(user.id), user.token_version), user=user)
 
 
 @router.post("/auth/login", response_model=TokenResponse, dependencies=[Depends(rate_limit("login", 10, 60))])
@@ -96,23 +147,6 @@ def _limit(bucket: str, key: str, limit: int, window: float) -> None:
 _BAD_TOKEN = "El enlace no es válido o ya venció"
 
 
-@router.post("/auth/verify-email", response_model=MessageResponse, dependencies=[Depends(rate_limit("verify-email", 10, 60))])
-def verify_email_endpoint(payload: VerifyEmailRequest, db: DbSession) -> MessageResponse:
-    _limit("verify-email-token", hash_token(payload.token), 5, 900)
-    if not verify_email(db, payload.token):
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, _BAD_TOKEN)
-    return MessageResponse(detail="Correo verificado")
-
-
-@router.post("/auth/resend-verification", response_model=MessageResponse, status_code=status.HTTP_202_ACCEPTED,
-             dependencies=[Depends(rate_limit("resend-verification", 10, 3600))])
-def resend_verification(user: CurrentUser, db: DbSession, background: BackgroundTasks, mailer: MailerDep) -> MessageResponse:
-    _limit("resend-verification-user", str(user.id), 5, 3600)
-    if user.email_verified_at is None:
-        queue_verification_email(db, user, background, mailer)
-    return MessageResponse(detail="Si tu correo aún no está verificado, te enviamos un enlace")
-
-
 @router.post("/auth/forgot-password", response_model=MessageResponse, status_code=status.HTTP_202_ACCEPTED,
              dependencies=[Depends(rate_limit("forgot-password", 10, 3600))])
 def forgot_password(payload: ForgotPasswordRequest, db: DbSession, background: BackgroundTasks, mailer: MailerDep) -> MessageResponse:
@@ -138,17 +172,11 @@ def read_profile(user: CurrentUser) -> User:
 
 
 @router.patch("/users/me", response_model=UserPublic)
-def update_profile(payload: ProfileUpdate, user: CurrentUser, db: DbSession, background: BackgroundTasks, mailer: MailerDep) -> User:
-    old_email = user.email
+def update_profile(payload: ProfileUpdate, user: CurrentUser, db: DbSession) -> User:
     try:
-        updated = apply_profile_update(db, user, payload.model_dump(exclude_unset=True))
-        if updated.email != old_email:
-            queue_verification_email(db, updated, background, mailer)  # to the new address
-        return updated
+        return apply_profile_update(db, user, payload.model_dump(exclude_unset=True))
     except CurrentPasswordRequired as exc:
         raise HTTPException(status.HTTP_403_FORBIDDEN, str(exc)) from exc
-    except EmailTaken as exc:
-        raise HTTPException(status.HTTP_409_CONFLICT, "Email is already registered") from exc
 
 
 @router.get("/agents/search", response_model=AgentSearchResponse, dependencies=[Depends(rate_limit("agents-search", 30, 60))])
